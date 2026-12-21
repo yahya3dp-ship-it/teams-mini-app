@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام توزيع الفرق اليومي</title>
+    <!-- تحميل Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- تحميل خط Cairo من Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        cairo: ['Cairo', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: #f1f5f9;
+        }
+        /* تخصيص شريط التمرير للقوائم المنسدلة */
+        .custom-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: #f8fafc;
+            border-radius: 8px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 8px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* حركة ظهور ناعمة للكروت */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+    <!-- الهيدر العلوي -->
+    <header class="bg-gradient-to-l from-blue-800 to-blue-600 text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="bg-white/15 p-2.5 rounded-xl backdrop-blur-sm">
+                        <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-xl sm:text-2xl font-bold tracking-tight">لوحة توزيع فرق العمل اليومي</h1>
+                        <p class="text-blue-100 text-xs sm:text-sm">متوافق مع قاعدة بيانات <span class="font-mono bg-white/10 px-1.5 py-0.5 rounded">supervisors_db_v1.2</span></p>
+                    </div>
+                </div>
+
+                <!-- أزرار سريعة في الهيدر -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="openUnassignedModal()" class="bg-white/10 hover:bg-white/20 text-white text-sm font-medium px-3.5 py-2 rounded-xl transition flex items-center gap-2 border border-white/20">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path>
+                        </svg>
+                        <span>العمال المتاحون</span>
+                    </button>
+                    <button onclick="openExportModal()" class="bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-bold px-4 py-2 rounded-xl shadow-sm transition flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"></path>
+                        </svg>
+                        <span>تصدير JSON / معاينة الحفظ</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- المحتوى الرئيسي -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 w-full">
+
+        <!-- شريط الإحصائيات الحية -->
+        <section class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 flex items-center justify-between">
+                <div>
+                    <p class="text-slate-500 text-sm font-medium">إجمالي الفرق النشطة</p>
+                    <h3 id="stat-teams" class="text-3xl font-extrabold text-blue-700 mt-1">0</h3>
+                </div>
+                <div class="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path>
+                    </svg>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 flex items-center justify-between">
+                <div>
+                    <p class="text-slate-500 text-sm font-medium">العمال الموزعون اليوم</p>
+                    <h3 id="stat-assigned" class="text-3xl font-extrabold text-emerald-600 mt-1">0</h3>
+                </div>
+                <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 flex items-center justify-between cursor-pointer hover:border-amber-300 transition" onclick="openUnassignedModal()">
+                <div>
+                    <p class="text-slate-500 text-sm font-medium">العمال المتاحون (غير موزعين)</p>
+                    <h3 id="stat-unassigned" class="text-3xl font-extrabold text-amber-600 mt-1">20</h3>
+                </div>
+                <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
+                </div>
+            </div>
+        </section>
+
+        <!-- شريط التحكم العلوي (التاريخ + توليد الكروت + إضافة فرقة) -->
+        <section class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 mb-6">
+            <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 flex-1">
+                    <!-- اختيار التاريخ -->
+                    <div>
+                        <label for="work-date" class="block text-sm font-semibold text-slate-700 mb-1.5">تاريخ العمل (work_date)</label>
+                        <input type="date" id="work-date" value="2026-12-21"
+                               class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-slate-50">
+                    </div>
+
+                    <!-- تحديد عدد الفرق -->
+                    <div>
+                        <label for="teams-count" class="block text-sm font-semibold text-slate-700 mb-1.5">عدد الفرق المطلوبة</label>
+                        <div class="flex gap-2">
+                            <input type="number" id="teams-count" min="1" max="30" value="6"
+                                   class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-slate-50 font-bold text-center">
+                            <button onclick="generateTeamsFromInput()"
+                                    class="whitespace-nowrap bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold px-4 py-2.5 rounded-xl transition shadow-sm">
+                                إنشاء الكروت
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- خيار سريع للبدء -->
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-1.5">إجراءات سريعة</label>
+                        <div class="flex gap-2">
+                            <button onclick="addSingleTeam()"
+                                    class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold px-3 py-2.5 rounded-xl transition flex items-center justify-center gap-1.5 border border-slate-200">
+                                <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                                </svg>
+                                <span>إضافة فرقة</span>
+                            </button>
+                            <button onclick="loadSampleDistribution()"
+                                    class="flex-1 bg-blue-50 hover:bg-blue-100 text-blue-700 text-sm font-semibold px-3 py-2.5 rounded-xl transition border border-blue-200"
+                                    title="توزيع تجريبي للعمال الـ 20 على 10 فرق">
+                                توزيع تجريبي
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- شبكة كروت الفرق -->
+        <section id="teams-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+            <!-- يتم توليد الكروت هنا بواسطة JavaScript -->
+        </section>
+
+    </main>
+
+    <!-- نافذة (Modal) معاينة وتصدير JSON -->
+    <div id="export-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden animate-fade-in">
+            <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-800">معاينة البيانات الجاهزة لـ Supabase</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">جدول <span class="font-mono text-blue-600 font-semibold">daily_assignments</span> — عدد السجلات: <span id="export-count" class="font-bold">0</span></p>
+                </div>
+                <button onclick="closeExportModal()" class="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-200 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+            <div class="p-5 overflow-y-auto custom-scroll flex-1 bg-slate-900 text-emerald-400 font-mono text-xs sm:text-sm" dir="ltr">
+                <pre id="export-json-content" class="whitespace-pre-wrap break-words"></pre>
+            </div>
+            <div class="px-6 py-4 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
+                <span id="copy-feedback" class="text-sm font-semibold text-emerald-600 opacity-0 transition">تم نسخ JSON بنجاح!</span>
+                <div class="flex gap-2">
+                    <button onclick="closeExportModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 bg-slate-200 hover:bg-slate-300 transition">
+                        إغلاق
+                    </button>
+                    <button onclick="copyExportJson()" class="px-5 py-2 rounded-xl text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 transition flex items-center gap-2 shadow-sm">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path>
+                        </svg>
+                        <span>نسخ JSON</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة (Modal) العمال المتاحين (غير الموزعين) -->
+    <div id="unassigned-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden animate-fade-in">
+            <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-800">العمال المتاحون (غير موزعين)</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">قائمة العمال الذين لم يتم إسنادهم لأي فرقة اليوم</p>
+                </div>
+                <button onclick="closeUnassignedModal()" class="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-200 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+            <div class="p-4 overflow-y-auto custom-scroll flex-1">
+                <div id="unassigned-list" class="divide-y divide-slate-100">
+                    <!-- يتم التعبئة ديناميكياً -->
+                </div>
+            </div>
+            <div class="px-6 py-3 border-t border-slate-200 bg-slate-50 text-left">
+                <button onclick="closeUnassignedModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 bg-slate-200 hover:bg-slate-300 transition">
+                    إغلاق
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- إشعار عائم (Toast) -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-800 text-white text-sm font-medium px-5 py-3 rounded-2xl shadow-lg z-50 transition-all duration-300 opacity-0 pointer-events-none flex items-center gap-2">
+        <span id="toast-message"></span>
+    </div>
+
+    <script>
+        // ============================================================
+        // 1. البيانات التجريبية المطابقة لملف supervisors_db_v1.2.sql
+        //    (مع إضافة حقل iqama_no للعمال للبحث برقم الإقامة)
+        // ============================================================
+        const SUPERVISORS = [
+            { code: 'S01', name: 'أحمد سالم', phone: '0500000101' },
+            { code: 'S02', name: 'محمود فتحي', phone: '0500000102' },
+            { code: 'S03', name: 'خالد العتيبي', phone: '0500000103' },
+            { code: 'S04', name: 'ياسر حسن', phone: '0500000104' }
+        ];
+
+        const VEHICLES = [
+            { code: 'V01', plate: 'أ ب ج 1111', type: 'بيك أب' },
+            { code: 'V02', plate: 'د ر س 1222', type: 'فان' },
+            { code: 'V03', plate: 'ص ط ع 1333', type: 'بيك أب' },
+            { code: 'V04', plate: 'ق ك ل 1444', type: 'فان' },
+            { code: 'V05', plate: 'م ن هـ 1555', type: 'بيك أب' },
+            { code: 'V06', plate: 'أ ب ج 1666', type: 'فان' },
+            { code: 'V07', plate: 'د ر س 1777', type: 'بيك أب' },
+            { code: 'V08', plate: 'ص ط ع 1888', type: 'فان' },
+            { code: 'V09', plate: 'ق ك ل 1999', type: 'بيك أب' },
+            { code: 'V10', plate: 'م ن هـ 2110', type: 'فان' }
+        ];
+
+        const WORKERS = [
+            { code: 'W001', name: 'محمد علي', job: 'فني كابلات', iqama_no: '2451001001' },
+            { code: 'W002', name: 'إبراهيم سعيد', job: 'مساعد فني', iqama_no: '2451001002' },
+            { code: 'W003', name: 'عبدالله ناصر', job: 'فني كابلات', iqama_no: '2451001003' },
+            { code: 'W004', name: 'مصطفى كمال', job: 'مساعد فني', iqama_no: '2451001004' },
+            { code: 'W005', name: 'حسين عمر', job: 'فني كابلات', iqama_no: '2451001005' },
+            { code: 'W006', name: 'سامي جابر', job: 'مساعد فني', iqama_no: '2451001006' },
+            { code: 'W007', name: 'وليد فاروق', job: 'فني كابلات', iqama_no: '2451001007' },
+            { code: 'W008', name: 'طارق زيد', job: 'مساعد فني', iqama_no: '2451001008' },
+            { code: 'W009', name: 'رامي عادل', job: 'فني كابلات', iqama_no: '2451001009' },
+            { code: 'W010', name: 'فهد ماجد', job: 'مساعد فني', iqama_no: '2451001010' },
+            { code: 'W011', name: 'أيمن صلاح', job: 'فني كابلات', iqama_no: '2451001011' },
+            { code: 'W012', name: 'شريف نبيل', job: 'مساعد فني', iqama_no: '2451001012' },
+            { code: 'W013', name: 'بلال يوسف', job: 'فني كابلات', iqama_no: '2451001013' },
+            { code: 'W014', name: 'عمرو رضا', job: 'مساعد فني', iqama_no: '2451001014' },
+            { code: 'W015', name: 'ناصر حمد', job: 'فني كابلات', iqama_no: '2451001015' },
+            { code: 'W016', name: 'كريم مجدي', job: 'مساعد فني', iqama_no: '2451001016' },
+            { code: 'W017', name: 'سعد مبارك', job: 'فني كابلات', iqama_no: '2451001017' },
+            { code: 'W018', name: 'هاني لطفي', job: 'مساعد فني', iqama_no: '2451001018' },
+            { code: 'W019', name: 'عادل منصور', job: 'فني كابلات', iqama_no: '2451001019' },
+            { code: 'W020', name: 'جمال شاكر', job: 'مساعد فني', iqama_no: '2451001020' }
+        ];
+
+        // ============================================================
+        // 2. حالة التطبيق (State)
+        // ============================================================
+        let teams = []; // [{ id, code, name, supervisor_code, vehicle_code, workers: ['W001', ...] }]
+
+        // دالة مساعدة لتوليد كود فرقة مثل T01, T02...
+        function formatTeamCode(num) {
+            return 'T' + String(num).padStart(2, '0');
+        }
+
+        // الحصول على خريطة توضح كل عامل في أي فرقة موجود حالياً
+        function getWorkerTeamMap() {
+            const map = {};
+            teams.forEach(team => {
+                team.workers.forEach(wCode => {
+                    map[wCode] = team;
+                });
+            });
+            return map;
+        }
+
+        // إظهار رسالة إشعار سريعة (Toast)
+        let toastTimeout;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').textContent = msg;
+            toast.classList.remove('opacity-0', 'pointer-events-none');
+            toast.classList.add('opacity-100');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('opacity-100');
+                toast.classList.add('opacity-0', 'pointer-events-none');
+            }, 2600);
+        }
+
+        // ============================================================
+        // 3. إدارة الفرق (توليد / إضافة / حذف)
+        // ============================================================
+        function generateTeamsFromInput() {
+            const countInput = document.getElementById('teams-count');
+            let count = parseInt(countInput.value, 10);
+            if (isNaN(count) || count < 1) count = 1;
+            if (count > 30) count = 30;
+            countInput.value = count;
+
+            const newTeams = [];
+            for (let i = 1; i <= count; i++) {
+                // إذا كانت الفرقة موجودة مسبقاً بنفس الكود نحافظ على بياناتها
+                const code = formatTeamCode(i);
+                const existing = teams.find(t => t.code === code);
+                if (existing) {
+                    newTeams.push(existing);
+                } else {
+                    newTeams.push({
+                        id: crypto.randomUUID ? crypto.randomUUID() : 'team-' + i + '-' + Date.now(),
+                        code: code,
+                        name: `فرقة ${i}`,
+                        supervisor_code: '',
+                        vehicle_code: VEHICLES[i - 1] ? VEHICLES[i - 1].code : '',
+                        workers: []
+                    });
+                }
+            }
+            teams = newTeams;
+            renderTeams();
+            showToast(`تم إنشاء ${count} كرت فرقة بنجاح`);
+        }
+
+        function addSingleTeam() {
+            const nextNum = teams.length + 1;
+            const code = formatTeamCode(nextNum);
+            teams.push({
+                id: crypto.randomUUID ? crypto.randomUUID() : 'team-' + nextNum + '-' + Date.now(),
+                code: code,
+                name: `فرقة ${nextNum}`,
+                supervisor_code: '',
+                vehicle_code: '',
+                workers: []
+            });
+            document.getElementById('teams-count').value = teams.length;
+            renderTeams();
+            showToast(`تمت إضافة ${code}`);
+        }
+
+        function removeTeam(teamId) {
+            const target = teams.find(t => t.id === teamId);
+            if (!target) return;
+            teams = teams.filter(t => t.id !== teamId);
+            // إعادة ترقيم الأكواد الاختياري؟ نترك الأكواد كما هي لتفادي اللخبطة أو نحدّث العداد فقط
+            document.getElementById('teams-count').value = teams.length;
+            renderTeams();
+            showToast(`تم حذف ${target.name} (${target.code})`);
+        }
+
+        function updateTeamSupervisor(teamId, supervisorCode) {
+            const team = teams.find(t => t.id === teamId);
+            if (team) team.supervisor_code = supervisorCode;
+        }
+
+        function updateTeamVehicle(teamId, vehicleCode) {
+            const team = teams.find(t => t.id === teamId);
+            if (team) team.vehicle_code = vehicleCode;
+        }
+
+        // تحميل التوزيع التجريبي المطابق لملف SQL
+        function loadSampleDistribution() {
+            teams = [];
+            for (let i = 1; i <= 10; i++) {
+                const code = formatTeamCode(i);
+                const supCode = i <= 3 ? 'S01' : i <= 6 ? 'S02' : i <= 8 ? 'S03' : 'S04';
+                const vehCode = 'V' + String(i).padStart(2, '0');
+                const w1 = 'W' + String(i * 2 - 1).padStart(3, '0');
+                const w2 = 'W' + String(i * 2).padStart(3, '0');
+                teams.push({
+                    id: 'sample-' + i,
+                    code: code,
+                    name: `فرقة ${i}`,
+                    supervisor_code: supCode,
+                    vehicle_code: vehCode,
+                    workers: [w1, w2]
+                });
+            }
+            document.getElementById('teams-count').value = 10;
+            renderTeams();
+            showToast('تم تحميل التوزيع التجريبي (10 فرق / 20 عامل)');
+        }
+
+        // ============================================================
+        // 4. إدارة العمال داخل الكروت (إضافة / إزالة / نقل ذكي)
+        // ============================================================
+        function addWorkerToTeam(teamId, workerCode) {
+            const team = teams.find(t => t.id === teamId);
+            if (!team) return;
+            if (team.workers.includes(workerCode)) return;
+
+            // إزالة العامل من أي فرقة أخرى إن كان موجوداً (منع التكرار)
+            teams.forEach(t => {
+                t.workers = t.workers.filter(w => w !== workerCode);
+            });
+
+            team.workers.push(workerCode);
+            const worker = WORKERS.find(w => w.code === workerCode);
+            renderTeams();
+            showToast(`تمت إضافة "${worker.name}" إلى ${team.name}`);
+        }
+
+        function removeWorkerFromTeam(teamId, workerCode) {
+            const team = teams.find(t => t.id === teamId);
+            if (!team) return;
+            team.workers = team.workers.filter(w => w !== workerCode);
+            renderTeams();
+        }
+
+        // ============================================================
+        // 5. البحث الفوري الذكي (Autocomplete) داخل كل كرت
+        // ============================================================
+        function handleWorkerSearch(teamId, query) {
+            const dropdown = document.getElementById(`search-results-${teamId}`);
+            if (!dropdown) return;
+
+            const trimmed = query.trim().toLowerCase();
+            if (trimmed.length === 0) {
+                dropdown.classList.add('hidden');
+                dropdown.innerHTML = '';
+                return;
+            }
+
+            const workerMap = getWorkerTeamMap();
+            const matches = WORKERS.filter(w =>
+                w.name.toLowerCase().includes(trimmed) ||
+                w.code.toLowerCase().includes(trimmed) ||
+                w.iqama_no.includes(trimmed) ||
+                w.job.toLowerCase().includes(trimmed)
+            );
+
+            if (matches.length === 0) {
+                dropdown.innerHTML = `
+                    <div class="p-3 text-center text-sm text-slate-400">
+                        لا توجد نتائج مطابقة لـ "${query}"
+                    </div>
+                `;
+                dropdown.classList.remove('hidden');
+                return;
+            }
+
+            dropdown.innerHTML = matches.map(w => {
+                const assignedTeam = workerMap[w.code];
+                const isSameTeam = assignedTeam && assignedTeam.id === teamId;
+
+                let actionBadge = '';
+                if (isSameTeam) {
+                    actionBadge = `<span class="text-[11px] font-bold px-2 py-1 rounded-lg bg-slate-100 text-slate-500">مضاف هنا</span>`;
+                } else if (assignedTeam) {
+                    actionBadge = `
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-amber-50 text-amber-700 border border-amber-200">في ${assignedTeam.name}</span>
+                            <button type="button" onclick="addWorkerToTeam('${teamId}', '${w.code}')"
+                                    class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white transition">
+                                نقل
+                            </button>
+                        </div>
+                    `;
+                } else {
+                    actionBadge = `
+                        <button type="button" onclick="addWorkerToTeam('${teamId}', '${w.code}')"
+                                class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition">
+                            + إضافة
+                        </button>
+                    `;
+                }
+
+                return `
+                    <div class="flex items-center justify-between gap-2 p-2.5 hover:bg-slate-50 transition border-b border-slate-100 last:border-b-0 ${assignedTeam && !isSameTeam ? 'bg-amber-50/30' : ''}">
+                        <div class="min-w-0">
+                            <div class="text-sm font-bold text-slate-800 truncate">${w.name}</div>
+                            <div class="text-[11px] text-slate-500 flex flex-wrap items-center gap-x-2">
+                                <span class="font-mono text-blue-600 font-semibold">${w.code}</span>
+                                <span>•</span>
+                                <span class="font-mono">إقامة: ${w.iqama_no}</span>
+                                <span>•</span>
+                                <span>${w.job}</span>
+                            </div>
+                        </div>
+                        <div class="shrink-0">
+                            ${actionBadge}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            dropdown.classList.remove('hidden');
+        }
+
+        // إغلاق قوائم البحث عند النقر خارجها
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.worker-search-wrapper')) {
+                document.querySelectorAll('.search-dropdown').forEach(el => el.classList.add('hidden'));
+            }
+        });
+
+        // ============================================================
+        // 6. تحديث العدادات الإحصائية ورسم الكروت
+        // ============================================================
+        function updateStats() {
+            const workerMap = getWorkerTeamMap();
+            const assignedCount = Object.keys(workerMap).length;
+            const unassignedCount = WORKERS.length - assignedCount;
+
+            document.getElementById('stat-teams').textContent = teams.length;
+            document.getElementById('stat-assigned').textContent = assignedCount;
+            document.getElementById('stat-unassigned').textContent = unassignedCount;
+        }
+
+        function renderTeams() {
+            const grid = document.getElementById('teams-grid');
+            updateStats();
+
+            if (teams.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full bg-white rounded-2xl p-10 text-center border-2 border-dashed border-slate-300">
+                        <p class="text-slate-500 font-semibold mb-3">لا توجد فرق مضافة حالياً</p>
+                        <button onclick="generateTeamsFromInput()" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold px-5 py-2.5 rounded-xl transition">
+                            إنشاء الكروت الآن
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = teams.map(team => {
+                // خيارات المشرفين
+                const supervisorOptions = SUPERVISORS.map(s =>
+                    `<option value="${s.code}" ${team.supervisor_code === s.code ? 'selected' : ''}>${s.code} - ${s.name}</option>`
+                ).join('');
+
+                // خيارات المركبات
+                const vehicleOptions = VEHICLES.map(v =>
+                    `<option value="${v.code}" ${team.vehicle_code === v.code ? 'selected' : ''}>${v.plate} (${v.type})</option>`
+                ).join('');
+
+                // قائمة العمال داخل الكرت
+                const workersHtml = team.workers.length === 0
+                    ? `<div class="text-center py-4 px-2 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-xs text-slate-400">
+                           لم يتم إضافة عمال بعد. استخدم خانة البحث بالأسفل.
+                       </div>`
+                    : team.workers.map((wCode, idx) => {
+                        const w = WORKERS.find(item => item.code === wCode);
+                        if (!w) return '';
+                        return `
+                            <div class="flex items-center justify-between gap-2 bg-slate-50 hover:bg-blue-50/50 border border-slate-200/80 rounded-xl p-2.5 transition">
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                    <span class="w-6 h-6 rounded-lg bg-blue-100 text-blue-700 text-xs font-extrabold flex items-center justify-center shrink-0">
+                                        ${idx + 1}
+                                    </span>
+                                    <div class="min-w-0">
+                                        <div class="text-sm font-bold text-slate-800 truncate">${w.name}</div>
+                                        <div class="text-[11px] text-slate-500 flex flex-wrap gap-x-2">
+                                            <span class="font-mono text-blue-600 font-semibold">${w.code}</span>
+                                            <span class="font-mono">إقامة: ${w.iqama_no}</span>
+                                            <span class="text-slate-400">(${w.job})</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <button type="button" onclick="removeWorkerFromTeam('${team.id}', '${w.code}')"
+                                        title="إزالة العامل من الفرقة"
+                                        class="w-7 h-7 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 flex items-center justify-center transition shrink-0">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                                    </svg>
+                                </button>
+                            </div>
+                        `;
+                    }).join('');
+
+                return `
+                    <article class="bg-white rounded-2xl shadow-sm border border-slate-200/90 hover:shadow-md hover:border-blue-200 transition flex flex-col animate-fade-in">
+                        <!-- رأس الكرت -->
+                        <div class="px-4 py-3.5 border-b border-slate-100 bg-gradient-to-l from-slate-50 to-white rounded-t-2xl flex items-center justify-between">
+                            <div class="flex items-center gap-2.5">
+                                <span class="bg-blue-700 text-white font-mono text-xs font-bold px-2.5 py-1 rounded-lg shadow-sm">
+                                    ${team.code}
+                                </span>
+                                <h2 class="text-base font-extrabold text-slate-800">${team.name}</h2>
+                                <span class="text-[11px] font-semibold bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full">
+                                    ${team.workers.length} عمال
+                                </span>
+                            </div>
+                            <button type="button" onclick="removeTeam('${team.id}')" title="حذف الكرت"
+                                    class="text-slate-400 hover:text-red-600 hover:bg-red-50 p-1.5 rounded-lg transition">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                                </svg>
+                            </button>
+                        </div>
+
+                        <!-- جسم الكرت -->
+                        <div class="p-4 flex flex-col gap-3.5 flex-1">
+                            <!-- المشرف والمركبة -->
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">المشرف</label>
+                                    <select onchange="updateTeamSupervisor('${team.id}', this.value)"
+                                            class="w-full rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                        <option value="">-- اختر المشرف --</option>
+                                        ${supervisorOptions}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">المركبة</label>
+                                    <select onchange="updateTeamVehicle('${team.id}', this.value)"
+                                            class="w-full rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                        <option value="">-- اختر المركبة --</option>
+                                        ${vehicleOptions}
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- قائمة العمال -->
+                            <div class="flex flex-col gap-2">
+                                <div class="text-xs font-semibold text-slate-600">العمال الموزعون:</div>
+                                ${workersHtml}
+                            </div>
+
+                            <!-- خانة البحث السريعة داخل الكرت -->
+                            <div class="worker-search-wrapper relative mt-auto pt-2 border-t border-slate-100">
+                                <div class="relative">
+                                    <svg class="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                                    </svg>
+                                    <input type="text"
+                                           placeholder="أضف عامل بالاسم أو الرقم الوظيفي أو رقم الإقامة..."
+                                           oninput="handleWorkerSearch('${team.id}', this.value)"
+                                           onfocus="if(this.value.trim()) handleWorkerSearch('${team.id}', this.value)"
+                                           class="w-full rounded-xl border border-blue-200 bg-blue-50/40 pr-9 pl-3 py-2 text-xs focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 placeholder:text-slate-400 transition">
+                                </div>
+                                <!-- قائمة النتائج المنسدلة -->
+                                <div id="search-results-${team.id}"
+                                     class="search-dropdown hidden absolute left-0 right-0 bottom-full mb-1.5 bg-white rounded-xl shadow-xl border border-slate-200 max-h-56 overflow-y-auto custom-scroll z-40">
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        // ============================================================
+        // 7. تصدير JSON لجدول daily_assignments في Supabase
+        // ============================================================
+        function openExportModal() {
+            const workDate = document.getElementById('work-date').value || '2026-12-21';
+            const rows = [];
+
+            teams.forEach(team => {
+                team.workers.forEach(workerCode => {
+                    rows.push({
+                        work_date: workDate,
+                        worker_code: workerCode,
+                        team_code: team.code,
+                        vehicle_code: team.vehicle_code || null,
+                        supervisor_code: team.supervisor_code || null,
+                        attendance: 'حاضر'
+                    });
+                });
+            });
+
+            document.getElementById('export-count').textContent = rows.length;
+            document.getElementById('export-json-content').textContent = JSON.stringify(rows, null, 2);
+
+            const modal = document.getElementById('export-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeExportModal() {
+            const modal = document.getElementById('export-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            document.getElementById('copy-feedback').classList.add('opacity-0');
+        }
+
+        function copyExportJson() {
+            const content = document.getElementById('export-json-content').textContent;
+            const tempTextArea = document.createElement('textarea');
+            tempTextArea.value = content;
+            document.body.appendChild(tempTextArea);
+            tempTextArea.select();
+            try {
+                document.execCommand('copy');
+                const feedback = document.getElementById('copy-feedback');
+                feedback.classList.remove('opacity-0');
+                setTimeout(() => feedback.classList.add('opacity-0'), 2500);
+            } catch (err) {
+                showToast('تعذر النسخ تلقائياً، يرجى النسخ يدوياً');
+            }
+            document.body.removeChild(tempTextArea);
+        }
+
+        // ============================================================
+        // 8. نافذة العمال المتاحين (غير الموزعين)
+        // ============================================================
+        function openUnassignedModal() {
+            const workerMap = getWorkerTeamMap();
+            const unassigned = WORKERS.filter(w => !workerMap[w.code]);
+            const listEl = document.getElementById('unassigned-list');
+
+            if (unassigned.length === 0) {
+                listEl.innerHTML = `<div class="p-8 text-center text-emerald-600 font-bold">رائع! تم توزيع جميع العمال (20/20) على الفرق.</div>`;
+            } else {
+                listEl.innerHTML = unassigned.map(w => `
+                    <div class="py-3 px-2 flex items-center justify-between gap-2">
+                        <div>
+                            <div class="text-sm font-bold text-slate-800">${w.name}</div>
+                            <div class="text-xs text-slate-500 flex gap-x-2 mt-0.5">
+                                <span class="font-mono text-blue-600 font-semibold">${w.code}</span>
+                                <span>•</span>
+                                <span class="font-mono">إقامة: ${w.iqama_no}</span>
+                                <span>•</span>
+                                <span>${w.job}</span>
+                            </div>
+                        </div>
+                        <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">متاح</span>
+                    </div>
+                `).join('');
+            }
+
+            const modal = document.getElementById('unassigned-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeUnassignedModal() {
+            const modal = document.getElementById('unassigned-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // التشغيل الابتدائي: إنشاء 6 فرق افتراضية عند فتح الصفحة
+        window.addEventListener('DOMContentLoaded', () => {
+            generateTeamsFromInput();
+        });
+    </script>
+</body>
+</html>

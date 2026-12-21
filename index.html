@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>تطبيق المشرف - أ. أحمد سالم</title>
+    <!-- سكريبت تطبيق تيليجرام المصغر الرسمي -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <!-- تحميل Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- تحميل خط Cairo من Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        cairo: ['Cairo', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* التكيف التلقائي مع متغيرات ثيم تيليجرام مع ألوان افتراضية فاتحة ونظيفة */
+        :root {
+            --app-bg: var(--tg-theme-bg-color, #f1f5f9);
+            --app-secondary-bg: var(--tg-theme-secondary-bg-color, #ffffff);
+            --app-text: var(--tg-theme-text-color, #0f172a);
+            --app-hint: var(--tg-theme-hint-color, #64748b);
+            --app-accent: var(--tg-theme-button-color, #2563eb);
+            --app-accent-text: var(--tg-theme-button-text-color, #ffffff);
+        }
+
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: #e2e8f0;
+            color: var(--app-text);
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* إطار هاتف أنيق عند العرض على سطح المكتب، وكامل الشاشة على الجوال */
+        .app-shell {
+            background-color: var(--app-bg);
+            min-height: 100vh;
+        }
+        @media (min-width: 640px) {
+            body {
+                padding: 1.5rem 0;
+            }
+            .app-shell {
+                max-width: 430px;
+                min-height: 820px;
+                max-height: 92vh;
+                margin: 0 auto;
+                border-radius: 2rem;
+                box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25);
+                border: 6px solid #1e293b;
+                overflow: hidden;
+            }
+        }
+
+        /* إخفاء شريط التمرير مع إبقاء قابلية التمرير */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-up {
+            animation: fadeUp 0.22s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center">
+
+    <!-- حاوية التطبيق الرئيسية (Mobile-first) -->
+    <div class="app-shell w-full flex flex-col relative">
+
+        <!-- الهيدر العلوي الثابت -->
+        <header class="sticky top-0 z-30 bg-gradient-to-l from-blue-700 to-blue-600 text-white px-4 pt-4 pb-3.5 shadow-md">
+            <div class="flex items-start justify-between gap-2">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-lg font-extrabold tracking-tight" id="greeting-title">مرحباً، أ. أحمد سالم</h1>
+                        <span class="font-mono text-[10px] font-bold bg-white/20 px-1.5 py-0.5 rounded-md">S01</span>
+                    </div>
+                    <div class="flex items-center gap-2 mt-1 text-xs text-blue-100">
+                        <span class="flex items-center gap-1">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                            </svg>
+                            <span id="work-date-label">2026-12-21</span>
+                        </span>
+                        <span>•</span>
+                        <!-- شارة الاتصال بـ Telegram -->
+                        <span id="tg-status-badge" class="inline-flex items-center gap-1 bg-white/15 px-2 py-0.5 rounded-full text-[10px] font-semibold">
+                            <span class="w-1.5 h-1.5 rounded-full bg-amber-300"></span>
+                            معاينة المتصفح
+                        </span>
+                    </div>
+                </div>
+
+                <!-- زر معاينة بيانات الإرسال (JSON) -->
+                <button onclick="openJsonModal()" title="معاينة بيانات الإرسال (JSON)"
+                        class="bg-white/15 hover:bg-white/25 active:scale-95 transition p-2 rounded-xl border border-white/20 shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- منطقة المحتوى القابلة للتمرير -->
+        <main class="flex-1 overflow-y-auto no-scrollbar px-4 pt-4 pb-24">
+
+            <!-- ==================== التبويب 1: فرقي اليوم ==================== -->
+            <section id="tab-teams" class="space-y-4 animate-fade-up">
+                <!-- بطاقات الملخص السريع -->
+                <div class="grid grid-cols-3 gap-2.5">
+                    <div class="bg-white rounded-2xl p-3 shadow-sm border border-slate-200/70 text-center">
+                        <div class="text-[11px] text-slate-500 font-semibold">عدد الفرق</div>
+                        <div class="text-2xl font-extrabold text-blue-700 mt-0.5" id="summary-teams">3</div>
+                    </div>
+                    <div class="bg-white rounded-2xl p-3 shadow-sm border border-slate-200/70 text-center">
+                        <div class="text-[11px] text-slate-500 font-semibold">إجمالي العمال</div>
+                        <div class="text-2xl font-extrabold text-slate-800 mt-0.5" id="summary-workers">6</div>
+                    </div>
+                    <div class="bg-white rounded-2xl p-3 shadow-sm border border-slate-200/70 text-center">
+                        <div class="text-[11px] text-slate-500 font-semibold">الحاضرون</div>
+                        <div class="text-2xl font-extrabold text-emerald-600 mt-0.5" id="summary-present">6</div>
+                    </div>
+                </div>
+
+                <!-- تنبيه إرشادي بسيط -->
+                <div class="bg-blue-50 border border-blue-100 text-blue-800 rounded-xl px-3 py-2 text-xs flex items-center gap-2">
+                    <svg class="w-4 h-4 shrink-0 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
+                    <span>اضغط على حالة الحضور بجانب أي عامل لتغييرها فوراً.</span>
+                </div>
+
+                <!-- كروت الفرق -->
+                <div id="teams-list" class="space-y-3.5">
+                    <!-- يتم التوليد ديناميكياً -->
+                </div>
+            </section>
+
+            <!-- ==================== التبويب 2: التقرير ==================== -->
+            <section id="tab-report" class="hidden space-y-4 animate-fade-up">
+                <!-- اختيار الفرقة -->
+                <div class="bg-white rounded-2xl p-3 shadow-sm border border-slate-200/70">
+                    <label class="block text-xs font-bold text-slate-500 mb-2">اختر الفرقة لإدخال التقرير:</label>
+                    <div class="grid grid-cols-3 gap-2" id="report-team-pills">
+                        <!-- أزرار الفرق -->
+                    </div>
+                </div>
+
+                <!-- نموذج التقرير -->
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/70 space-y-4">
+                    <!-- حالة الزيارة الميدانية -->
+                    <div class="flex items-center justify-between bg-slate-50 rounded-xl p-3 border border-slate-200/60">
+                        <div>
+                            <div class="text-sm font-bold text-slate-800">هل تمت زيارة الموقع اليوم؟</div>
+                            <div class="text-[11px] text-slate-500 font-mono">team_reports.visited</div>
+                        </div>
+                        <button type="button" id="visited-toggle" onclick="toggleVisited()"
+                                class="w-14 h-8 rounded-full p-1 transition-colors duration-200 bg-slate-300 flex items-center">
+                            <span id="visited-knob" class="w-6 h-6 rounded-full bg-white shadow-md transform transition-transform duration-200 translate-x-0"></span>
+                        </button>
+                    </div>
+
+                    <!-- عداد المهام المنجزة (report_tasks) -->
+                    <div class="bg-blue-50/70 rounded-xl p-3.5 border border-blue-100 space-y-2.5">
+                        <div class="flex items-start justify-between">
+                            <div>
+                                <div class="text-sm font-bold text-slate-800">تركيب (مثال)</div>
+                                <div class="text-[11px] text-blue-700 font-semibold">2 نقطة لكل مهمة • الهدف: 10 نقاط</div>
+                            </div>
+                            <span id="task-points-badge" class="bg-blue-600 text-white text-xs font-extrabold px-2.5 py-1 rounded-lg">
+                                0 / 10 نقطة
+                            </span>
+                        </div>
+                        <div class="flex items-center justify-between bg-white rounded-xl p-2 border border-blue-100">
+                            <button type="button" onclick="adjustTaskCount(-1)"
+                                    class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-extrabold text-xl flex items-center justify-center transition">
+                                −
+                            </button>
+                            <div class="text-center">
+                                <span id="task-done-count" class="text-2xl font-extrabold text-slate-800">0</span>
+                                <span class="text-xs text-slate-500 block">مهمة منجزة</span>
+                            </div>
+                            <button type="button" onclick="adjustTaskCount(1)"
+                                    class="w-10 h-10 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-extrabold text-xl flex items-center justify-center transition">
+                                +
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- حقول الملاحظات المطابقة لـ team_reports -->
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">سبب التقصير <span class="text-slate-400 font-normal font-mono">(shortfall_reason)</span></label>
+                            <input type="text" id="report-shortfall" oninput="updateReportField('shortfall_reason', this.value)"
+                                   placeholder="مثال: عميل غير موجود، تأخر مواد..."
+                                   class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">ملاحظات السلامة <span class="text-slate-400 font-normal font-mono">(safety_issues)</span></label>
+                            <input type="text" id="report-safety" oninput="updateReportField('safety_issues', this.value)"
+                                   placeholder="لا يوجد / أو اذكر الملاحظة..."
+                                   class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">شبهة سرقة <span class="text-slate-400 font-normal font-mono">(theft_suspicion)</span></label>
+                            <input type="text" id="report-theft" oninput="updateReportField('theft_suspicion', this.value)"
+                                   placeholder="لا يوجد..."
+                                   class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-red-400 focus:bg-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">ملاحظات العميل <span class="text-slate-400 font-normal font-mono">(client_issue)</span></label>
+                            <input type="text" id="report-client" oninput="updateReportField('client_issue', this.value)"
+                                   placeholder="أي شكوى أو ملاحظة من العميل..."
+                                   class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white">
+                        </div>
+                    </div>
+
+                    <!-- زر الحفظ -->
+                    <button type="button" onclick="saveReport()"
+                            class="w-full bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-bold py-3 rounded-xl shadow-md transition flex items-center justify-center gap-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                        </svg>
+                        <span>حفظ تقرير الفرقة</span>
+                    </button>
+                </div>
+            </section>
+
+            <!-- ==================== التبويب 3: العهدة ==================== -->
+            <section id="tab-custody" class="hidden space-y-4 animate-fade-up">
+                <!-- اختيار الفرقة -->
+                <div class="bg-white rounded-2xl p-3 shadow-sm border border-slate-200/70">
+                    <label class="block text-xs font-bold text-slate-500 mb-2">اختر الفرقة لإدارة العهدة:</label>
+                    <div class="grid grid-cols-3 gap-2" id="custody-team-pills">
+                        <!-- أزرار الفرق -->
+                    </div>
+                </div>
+
+                <!-- كرت الصنف I001 -->
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/70 space-y-4">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="font-mono text-[11px] font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md">I001</span>
+                                <h2 class="text-base font-extrabold text-slate-800">كابل (مثال)</h2>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-0.5">الوحدة: <span class="font-bold text-slate-700">متر</span> • الفئة: مستهلك</p>
+                        </div>
+                        <div class="bg-blue-50 text-blue-700 rounded-xl px-3 py-2 text-center border border-blue-100">
+                            <div class="text-[10px] font-semibold">المصروف الصباحي</div>
+                            <div class="text-lg font-extrabold" id="custody-issued">100</div>
+                        </div>
+                    </div>
+
+                    <!-- المستهلك -->
+                    <div class="space-y-1.5">
+                        <label class="block text-xs font-bold text-slate-700">المستهلك <span class="text-slate-400 font-normal">(متر)</span></label>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="adjustCustody('used', -5)" class="w-11 h-11 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 active:scale-95 transition">-5</button>
+                            <input type="number" id="custody-used-input" min="0" oninput="setCustodyField('used', this.value)"
+                                   class="flex-1 text-center text-xl font-extrabold rounded-xl border border-slate-300 bg-slate-50 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white">
+                            <button type="button" onclick="adjustCustody('used', 5)" class="w-11 h-11 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 active:scale-95 transition">+5</button>
+                        </div>
+                    </div>
+
+                    <!-- المرتجع -->
+                    <div class="space-y-1.5">
+                        <label class="block text-xs font-bold text-slate-700">المرتجع للمخزن <span class="text-slate-400 font-normal">(متر)</span></label>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="adjustCustody('returned', -5)" class="w-11 h-11 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 active:scale-95 transition">-5</button>
+                            <input type="number" id="custody-returned-input" min="0" oninput="setCustodyField('returned', this.value)"
+                                   class="flex-1 text-center text-xl font-extrabold rounded-xl border border-slate-300 bg-slate-50 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white">
+                            <button type="button" onclick="adjustCustody('returned', 5)" class="w-11 h-11 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 active:scale-95 transition">+5</button>
+                        </div>
+                    </div>
+
+                    <!-- مؤشر فرق العهدة الحي -->
+                    <div id="custody-diff-box" class="rounded-xl p-3.5 text-center border transition-colors">
+                        <div class="text-xs font-semibold opacity-80">فرق العهدة (المصروف - المستهلك - المرتجع)</div>
+                        <div id="custody-diff-text" class="text-base font-extrabold mt-0.5">العهدة متطابقة ✅</div>
+                    </div>
+
+                    <!-- زر حفظ العهدة -->
+                    <button type="button" onclick="saveCustody()"
+                            class="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-bold py-3 rounded-xl shadow-md transition flex items-center justify-center gap-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                        <span>حفظ وإرسال حركة العهدة</span>
+                    </button>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- شريط التنقل السفلي (Bottom Navigation Bar) -->
+        <nav class="sticky bottom-0 z-30 bg-white border-t border-slate-200 px-3 py-2 flex items-center justify-around shadow-[0_-4px_15px_rgba(0,0,0,0.04)]">
+            <button type="button" onclick="switchTab('teams')" id="nav-teams"
+                    class="flex-1 flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-blue-600 bg-blue-50 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                </svg>
+                <span class="text-[11px] font-bold">فرقي اليوم</span>
+            </button>
+
+            <button type="button" onclick="switchTab('report')" id="nav-report"
+                    class="flex-1 flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-slate-500 hover:text-slate-700 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                </svg>
+                <span class="text-[11px] font-bold">التقرير</span>
+            </button>
+
+            <button type="button" onclick="switchTab('custody')" id="nav-custody"
+                    class="flex-1 flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-slate-500 hover:text-slate-700 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path>
+                </svg>
+                <span class="text-[11px] font-bold">العهدة</span>
+            </button>
+        </nav>
+
+        <!-- نافذة معاينة بيانات الإرسال (JSON Modal) -->
+        <div id="json-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+            <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl max-h-[82vh] flex flex-col overflow-hidden shadow-2xl animate-fade-up">
+                <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                    <div>
+                        <h3 class="text-base font-extrabold text-slate-800">بيانات الإرسال (JSON Payload)</h3>
+                        <p class="text-[11px] text-slate-500">جاهزة لـ <span class="font-mono text-blue-600">tg.sendData()</span> أو Supabase</p>
+                    </div>
+                    <button onclick="closeJsonModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-200 hover:text-slate-700 transition">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+                <div class="p-4 overflow-y-auto flex-1 bg-slate-900 text-emerald-400 font-mono text-xs" dir="ltr">
+                    <pre id="json-preview-code" class="whitespace-pre-wrap break-words"></pre>
+                </div>
+                <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center gap-2">
+                    <button onclick="copyJsonPayload()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold py-2.5 rounded-xl transition">
+                        نسخ JSON
+                    </button>
+                    <button onclick="sendToTelegramBot()" id="send-tg-btn" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold py-2.5 rounded-xl transition">
+                        إرسال للبوت
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- إشعار Toast -->
+        <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 bg-slate-900/90 text-white text-xs font-bold px-4 py-2.5 rounded-2xl shadow-lg z-50 transition-all duration-300 opacity-0 pointer-events-none whitespace-nowrap">
+            <span id="toast-text"></span>
+        </div>
+
+    </div>
+
+    <script>
+        // ============================================================
+        // 1. تهيئة Telegram Web App (بسلاسة داخل تيليجرام أو المتصفح)
+        // ============================================================
+        const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+        let isInsideTelegram = false;
+
+        if (tg && tg.initData && tg.initData.length > 0) {
+            isInsideTelegram = true;
+            tg.ready();
+            tg.expand();
+            const badge = document.getElementById('tg-status-badge');
+            badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-300"></span> متصل بـ Telegram`;
+            if (tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.first_name) {
+                document.getElementById('greeting-title').textContent = `مرحباً، ${tg.initDataUnsafe.user.first_name}`;
+            }
+        } else if (tg) {
+            // في حالة المعاينة بالمتصفح مع وجود السكريبت
+            try { tg.ready(); } catch (e) {}
+        }
+
+        function triggerHaptic(type = 'light') {
+            try {
+                if (tg && tg.HapticFeedback) {
+                    if (type === 'success') tg.HapticFeedback.notificationOccurred('success');
+                    else tg.HapticFeedback.impactOccurred(type);
+                }
+            } catch (e) {}
+        }
+
+        // ============================================================
+        // 2. البيانات وحالة التطبيق (مطابقة لـ supervisors_db_v1.2.sql)
+        // ============================================================
+        const WORK_DATE = '2026-12-21';
+        const SUPERVISOR_CODE = 'S01';
+
+        const ATTENDANCE_CYCLE = ['حاضر', 'غائب', 'إجازة', 'مرضي'];
+        const ATTENDANCE_STYLES = {
+            'حاضر':  'bg-emerald-100 text-emerald-800 border-emerald-200',
+            'غائب':  'bg-red-100 text-red-700 border-red-200',
+            'إجازة': 'bg-amber-100 text-amber-800 border-amber-200',
+            'مرضي':  'bg-purple-100 text-purple-800 border-purple-200'
+        };
+
+        const ROLE_STYLES = {
+            'سائق':  'bg-sky-100 text-sky-800',
+            'مستلم': 'bg-indigo-100 text-indigo-800',
+            'فني':   'bg-blue-100 text-blue-800',
+            'مصدر':  'bg-teal-100 text-teal-800',
+            'عامل':  'bg-slate-200 text-slate-700'
+        };
+
+        // الفرق الثلاث المسندة للمشرف أحمد سالم (S01)
+        const teamsData = [
+            {
+                code: 'T01',
+                name: 'فرقة 1',
+                vehicle: 'أ ب ج 1111 - بيك أب',
+                workers: [
+                    { code: 'W001', name: 'محمد علي', role: 'سائق', attendance: 'حاضر' },
+                    { code: 'W002', name: 'إبراهيم سعيد', role: 'مستلم', attendance: 'حاضر' }
+                ]
+            },
+            {
+                code: 'T02',
+                name: 'فرقة 2',
+                vehicle: 'د ر س 1222 - فان',
+                workers: [
+                    { code: 'W003', name: 'عبدالله ناصر', role: 'سائق', attendance: 'حاضر' },
+                    { code: 'W004', name: 'مصطفى كمال', role: 'فني', attendance: 'حاضر' }
+                ]
+            },
+            {
+                code: 'T03',
+                name: 'فرقة 3',
+                vehicle: 'ص ط ع 1333 - بيك أب',
+                workers: [
+                    { code: 'W005', name: 'حسين عمر', role: 'مصدر', attendance: 'حاضر' },
+                    { code: 'W006', name: 'سامي جابر', role: 'عامل', attendance: 'حاضر' }
+                ]
+            }
+        ];
+
+        // بيانات التقارير اليومية لكل فرقة (team_reports + report_tasks)
+        const reportsData = {
+            T01: { visited: true, done: 4, shortfall_reason: 'عميل غير موجود', safety_issues: '', theft_suspicion: '', client_issue: '' },
+            T02: { visited: false, done: 0, shortfall_reason: '', safety_issues: '', theft_suspicion: '', client_issue: '' },
+            T03: { visited: false, done: 0, shortfall_reason: '', safety_issues: '', theft_suspicion: '', client_issue: '' }
+        };
+
+        // بيانات العهدة لكل فرقة (stock_movements - I001 كابل)
+        const custodyData = {
+            T01: { item_code: 'I001', issued: 100, used: 70, returned: 30 },
+            T02: { item_code: 'I001', issued: 50, used: 40, returned: 10 },
+            T03: { item_code: 'I001', issued: 80, used: 60, returned: 15 }
+        };
+
+        let activeReportTeam = 'T01';
+        let activeCustodyTeam = 'T01';
+
+        // ============================================================
+        // 3. الإشعارات والتنقل بين التبويبات
+        // ============================================================
+        let toastTimer;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-text').textContent = msg;
+            toast.classList.remove('opacity-0', 'pointer-events-none');
+            toast.classList.add('opacity-100');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('opacity-100');
+                toast.classList.add('opacity-0', 'pointer-events-none');
+            }, 2200);
+        }
+
+        function switchTab(tab) {
+            triggerHaptic('light');
+            ['teams', 'report', 'custody'].forEach(t => {
+                document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+                const navBtn = document.getElementById(`nav-${t}`);
+                if (t === tab) {
+                    navBtn.classList.add('text-blue-600', 'bg-blue-50');
+                    navBtn.classList.remove('text-slate-500');
+                } else {
+                    navBtn.classList.remove('text-blue-600', 'bg-blue-50');
+                    navBtn.classList.add('text-slate-500');
+                }
+            });
+            if (tab === 'report') renderReportSection();
+            if (tab === 'custody') renderCustodySection();
+        }
+
+        // ============================================================
+        // 4. التبويب 1: فرقي اليوم
+        // ============================================================
+        function cycleAttendance(teamCode, workerCode) {
+            const team = teamsData.find(t => t.code === teamCode);
+            if (!team) return;
+            const worker = team.workers.find(w => w.code === workerCode);
+            if (!worker) return;
+
+            const currentIndex = ATTENDANCE_CYCLE.indexOf(worker.attendance);
+            worker.attendance = ATTENDANCE_CYCLE[(currentIndex + 1) % ATTENDANCE_CYCLE.length];
+
+            triggerHaptic('light');
+            renderTeamsSection();
+            showToast(`${worker.name}: ${worker.attendance}`);
+        }
+
+        function renderTeamsSection() {
+            const totalWorkers = teamsData.reduce((acc, t) => acc + t.workers.length, 0);
+            const presentCount = teamsData.reduce((acc, t) => acc + t.workers.filter(w => w.attendance === 'حاضر').length, 0);
+
+            document.getElementById('summary-teams').textContent = teamsData.length;
+            document.getElementById('summary-workers').textContent = totalWorkers;
+            document.getElementById('summary-present').textContent = presentCount;
+
+            const container = document.getElementById('teams-list');
+            container.innerHTML = teamsData.map(team => `
+                <article class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                    <div class="bg-slate-50 px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <span class="bg-blue-700 text-white font-mono text-xs font-bold px-2 py-0.5 rounded-lg">${team.code}</span>
+                            <h2 class="text-sm font-extrabold text-slate-800">${team.name}</h2>
+                        </div>
+                        <span class="text-[11px] font-semibold text-slate-600 bg-white px-2 py-1 rounded-lg border border-slate-200/80">
+                            🚗 ${team.vehicle}
+                        </span>
+                    </div>
+                    <div class="divide-y divide-slate-100 px-3">
+                        ${team.workers.map(w => `
+                            <div class="py-3 flex items-center justify-between gap-2">
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="text-sm font-bold text-slate-800 truncate">${w.name}</span>
+                                        <span class="font-mono text-[10px] font-semibold text-slate-400">${w.code}</span>
+                                    </div>
+                                    <span class="inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded-md ${ROLE_STYLES[w.role] || 'bg-slate-100 text-slate-700'}">
+                                        ${w.role}
+                                    </span>
+                                </div>
+                                <button type="button" onclick="cycleAttendance('${team.code}', '${w.code}')"
+                                        class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold border active:scale-95 transition shrink-0 ${ATTENDANCE_STYLES[w.attendance]}">
+                                    ${w.attendance}
+                                </button>
+                            </div>
+                        `).join('')}
+                    </div>
+                </article>
+            `).join('');
+        }
+
+        // ============================================================
+        // 5. التبويب 2: التقرير اليومي
+        // ============================================================
+        function selectReportTeam(code) {
+            activeReportTeam = code;
+            triggerHaptic('light');
+            renderReportSection();
+        }
+
+        function toggleVisited() {
+            const rep = reportsData[activeReportTeam];
+            rep.visited = !rep.visited;
+            triggerHaptic('light');
+            renderReportSection();
+        }
+
+        function adjustTaskCount(delta) {
+            const rep = reportsData[activeReportTeam];
+            rep.done = Math.max(0, rep.done + delta);
+            triggerHaptic('light');
+            renderReportSection();
+        }
+
+        function updateReportField(field, value) {
+            reportsData[activeReportTeam][field] = value;
+        }
+
+        function renderReportSection() {
+            const pillsEl = document.getElementById('report-team-pills');
+            pillsEl.innerHTML = teamsData.map(t => `
+                <button type="button" onclick="selectReportTeam('${t.code}')"
+                        class="py-2 rounded-xl text-xs font-extrabold transition ${activeReportTeam === t.code ? 'bg-blue-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+                    ${t.code}
+                </button>
+            `).join('');
+
+            const rep = reportsData[activeReportTeam];
+            const toggleBtn = document.getElementById('visited-toggle');
+            const toggleKnob = document.getElementById('visited-knob');
+            if (rep.visited) {
+                toggleBtn.classList.remove('bg-slate-300');
+                toggleBtn.classList.add('bg-emerald-500');
+                toggleKnob.style.transform = 'translateX(-1.5rem)';
+            } else {
+                toggleBtn.classList.remove('bg-emerald-500');
+                toggleBtn.classList.add('bg-slate-300');
+                toggleKnob.style.transform = 'translateX(0)';
+            }
+
+            const points = rep.done * 2;
+            document.getElementById('task-done-count').textContent = rep.done;
+            document.getElementById('task-points-badge').textContent = `${points} / 10 نقطة`;
+            document.getElementById('report-shortfall').value = rep.shortfall_reason;
+            document.getElementById('report-safety').value = rep.safety_issues;
+            document.getElementById('report-theft').value = rep.theft_suspicion;
+            document.getElementById('report-client').value = rep.client_issue;
+        }
+
+        function saveReport() {
+            triggerHaptic('success');
+            showToast(`تم حفظ تقرير الفرقة ${activeReportTeam} بنجاح ✅`);
+        }
+
+        // ============================================================
+        // 6. التبويب 3: العهدة
+        // ============================================================
+        function selectCustodyTeam(code) {
+            activeCustodyTeam = code;
+            triggerHaptic('light');
+            renderCustodySection();
+        }
+
+        function adjustCustody(field, delta) {
+            const data = custodyData[activeCustodyTeam];
+            data[field] = Math.max(0, data[field] + delta);
+            triggerHaptic('light');
+            renderCustodySection();
+        }
+
+        function setCustodyField(field, value) {
+            const num = parseInt(value, 10);
+            custodyData[activeCustodyTeam][field] = isNaN(num) || num < 0 ? 0 : num;
+            updateCustodyDiffUI();
+        }
+
+        function updateCustodyDiffUI() {
+            const data = custodyData[activeCustodyTeam];
+            const diff = data.issued - data.used - data.returned;
+            const box = document.getElementById('custody-diff-box');
+            const text = document.getElementById('custody-diff-text');
+
+            if (diff === 0) {
+                box.className = 'rounded-xl p-3.5 text-center border bg-emerald-50 border-emerald-200 text-emerald-800 transition-colors';
+                text.textContent = 'العهدة متطابقة ✅';
+            } else {
+                box.className = 'rounded-xl p-3.5 text-center border bg-amber-50 border-amber-300 text-amber-800 transition-colors';
+                text.textContent = `يوجد فرق: ${diff} متر ⚠️`;
+            }
+        }
+
+        function renderCustodySection() {
+            const pillsEl = document.getElementById('custody-team-pills');
+            pillsEl.innerHTML = teamsData.map(t => `
+                <button type="button" onclick="selectCustodyTeam('${t.code}')"
+                        class="py-2 rounded-xl text-xs font-extrabold transition ${activeCustodyTeam === t.code ? 'bg-blue-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+                    ${t.code}
+                </button>
+            `).join('');
+
+            const data = custodyData[activeCustodyTeam];
+            document.getElementById('custody-issued').textContent = data.issued;
+            document.getElementById('custody-used-input').value = data.used;
+            document.getElementById('custody-returned-input').value = data.returned;
+            updateCustodyDiffUI();
+        }
+
+        function saveCustody() {
+            triggerHaptic('success');
+            showToast(`تم حفظ عهدة الفرقة ${activeCustodyTeam} بنجاح ✅`);
+        }
+
+        // ============================================================
+        // 7. بناء ومعاينة JSON Payload الجاهز لـ Supabase / tg.sendData
+        // ============================================================
+        function buildFullPayload() {
+            return {
+                work_date: WORK_DATE,
+                supervisor_code: SUPERVISOR_CODE,
+                daily_assignments: teamsData.flatMap(t => t.workers.map(w => ({
+                    work_date: WORK_DATE,
+                    worker_code: w.code,
+                    team_code: t.code,
+                    supervisor_code: SUPERVISOR_CODE,
+                    attendance: w.attendance
+                }))),
+                team_reports: Object.entries(reportsData).map(([team_code, r]) => ({
+                    work_date: WORK_DATE,
+                    team_code,
+                    supervisor_code: SUPERVISOR_CODE,
+                    visited: r.visited,
+                    shortfall_reason: r.shortfall_reason || null,
+                    safety_issues: r.safety_issues || null,
+                    theft_suspicion: r.theft_suspicion || null,
+                    client_issue: r.client_issue || null
+                })),
+                report_tasks: Object.entries(reportsData).map(([team_code, r]) => ({
+                    work_date: WORK_DATE,
+                    team_code,
+                    task_code: 'M01',
+                    done: r.done
+                })),
+                stock_movements: Object.entries(custodyData).flatMap(([team_code, c]) => [
+                    { work_date: WORK_DATE, kind: 'استهلاك', team_code, item_code: c.item_code, qty: c.used },
+                    { work_date: WORK_DATE, kind: 'مرتجع', team_code, item_code: c.item_code, qty: c.returned }
+                ])
+            };
+        }
+
+        function openJsonModal() {
+            triggerHaptic('light');
+            const payload = buildFullPayload();
+            document.getElementById('json-preview-code').textContent = JSON.stringify(payload, null, 2);
+            document.getElementById('json-modal').classList.remove('hidden');
+        }
+
+        function closeJsonModal() {
+            document.getElementById('json-modal').classList.add('hidden');
+        }
+
+        function copyJsonPayload() {
+            const text = document.getElementById('json-preview-code').textContent;
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                triggerHaptic('success');
+                showToast('تم نسخ JSON بنجاح 📋');
+            } catch (e) {
+                showToast('تعذر النسخ تلقائياً');
+            }
+            document.body.removeChild(ta);
+        }
+
+        function sendToTelegramBot() {
+            const payload = JSON.stringify(buildFullPayload());
+            if (isInsideTelegram && tg && tg.sendData) {
+                tg.sendData(payload);
+            } else {
+                triggerHaptic('success');
+                showToast('معاينة: سيتم استدعاء tg.sendData() داخل تيليجرام');
+                closeJsonModal();
+            }
+        }
+
+        // التشغيل الابتدائي
+        window.addEventListener('DOMContentLoaded', () => {
+            renderTeamsSection();
+            renderReportSection();
+            renderCustodySection();
+        });
+    </script>
+</body>
+</html>
