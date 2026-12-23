@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
+<!-- تطبيق المشرف - الإصدار v1.1 -->
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -171,7 +172,7 @@
                             <div class="text-[11px] text-slate-500 font-mono">team_reports.visited</div>
                         </div>
                         <button type="button" id="visited-toggle" onclick="toggleVisited()"
-                                class="w-14 h-8 rounded-full p-1 transition-colors duration-200 bg-slate-300 flex items-center">
+                                class="w-14 h-8 shrink-0 rounded-full p-1 transition-colors duration-200 bg-slate-300 flex items-center">
                             <span id="visited-knob" class="w-6 h-6 rounded-full bg-white shadow-md transform transition-transform duration-200 translate-x-0"></span>
                         </button>
                     </div>
@@ -272,10 +273,10 @@
                     <div class="space-y-1.5">
                         <label class="block text-xs font-bold text-slate-700">المستهلك <span class="text-slate-400 font-normal">(متر)</span></label>
                         <div class="flex items-center gap-2">
-                            <button type="button" onclick="adjustCustody('used', -5)" class="w-11 h-11 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 active:scale-95 transition">-5</button>
+                            <button type="button" onclick="adjustCustody('used', -5)" dir="ltr" class="w-11 h-11 shrink-0 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 active:scale-95 transition">-5</button>
                             <input type="number" id="custody-used-input" min="0" oninput="setCustodyField('used', this.value)"
-                                   class="flex-1 text-center text-xl font-extrabold rounded-xl border border-slate-300 bg-slate-50 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white">
-                            <button type="button" onclick="adjustCustody('used', 5)" class="w-11 h-11 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 active:scale-95 transition">+5</button>
+                                   class="flex-1 min-w-0 text-center text-xl font-extrabold rounded-xl border border-slate-300 bg-slate-50 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white">
+                            <button type="button" onclick="adjustCustody('used', 5)" dir="ltr" class="w-11 h-11 shrink-0 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 active:scale-95 transition">+5</button>
                         </div>
                     </div>
 
@@ -283,10 +284,10 @@
                     <div class="space-y-1.5">
                         <label class="block text-xs font-bold text-slate-700">المرتجع للمخزن <span class="text-slate-400 font-normal">(متر)</span></label>
                         <div class="flex items-center gap-2">
-                            <button type="button" onclick="adjustCustody('returned', -5)" class="w-11 h-11 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 active:scale-95 transition">-5</button>
+                            <button type="button" onclick="adjustCustody('returned', -5)" dir="ltr" class="w-11 h-11 shrink-0 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 active:scale-95 transition">-5</button>
                             <input type="number" id="custody-returned-input" min="0" oninput="setCustodyField('returned', this.value)"
-                                   class="flex-1 text-center text-xl font-extrabold rounded-xl border border-slate-300 bg-slate-50 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white">
-                            <button type="button" onclick="adjustCustody('returned', 5)" class="w-11 h-11 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 active:scale-95 transition">+5</button>
+                                   class="flex-1 min-w-0 text-center text-xl font-extrabold rounded-xl border border-slate-300 bg-slate-50 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white">
+                            <button type="button" onclick="adjustCustody('returned', 5)" dir="ltr" class="w-11 h-11 shrink-0 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 active:scale-95 transition">+5</button>
                         </div>
                     </div>
 
