@@ -1,9 +1,14 @@
 -- ============================================================
--- التوظيف: المحاسب ثم مسؤول التسكين  |  recruitment  |  الإصدار v2.1  |  2026-12-24
--- بدل v2.0، ويشتغل سواء أي إصدار قبله اتشغل أو لأ (بعد worker_requests_v1.1.sql). الأدوار اللي اتحددت بتفضل.
+-- التوظيف: المحاسب ثم مسؤول التسكين  |  recruitment  |  الإصدار v2.2  |  2026-12-24
+-- بدل v2.1، ويشتغل سواء أي إصدار قبله اتشغل أو لأ (بعد worker_requests_v1.1.sql). الأدوار اللي اتحددت بتفضل.
 -- بعد الملف ده ماتشغلش worker_requests_v1.1.sql تاني. لو حصل، شغل الملف ده وراه.
 --
--- الجديد عن v2.0:
+-- الجديد عن v2.1:
+--   * صورة رخصة القيادة: للمحاسب بس، وبتتنقل لجدول العمال مع القبول. إجبارية في الفورم لو معاه رخصة.
+--   * مؤهلات جديدة: SSC, HSC, Diploma.
+--   * الملف ده يتشغل قبل نشر الفورم v1.7. الفورم المنشور دلوقتي (v1.6) بيفضل شغال بعده.
+--
+-- الجديد في v2.1 عن v2.0:
 --   * المؤهل: Matric, FA, FSC, I Com, B Com, DAE, BS أو لا يوجد، ومعاه صورة المؤهل (للمحاسب بس).
 --   * الزي والحذاء بيتسجلوا عهدة مستهلكة على الموظف: جدول worker_issues، سطر لكل صرف
 --     (الموظف، الصنف، المقاس، التاريخ، مين صرف). الصرف الجديد سطر جديد، والقديم بيفضل في التاريخ.
@@ -91,7 +96,8 @@ alter table public.worker_requests
   add column if not exists debt_reason      text,
   add column if not exists start_signed     boolean,
   add column if not exists accountant_notes text,
-  add column if not exists qualification_photo text;
+  add column if not exists qualification_photo text,
+  add column if not exists license_photo text;
 alter table public.worker_requests drop constraint if exists worker_requests_status;
 alter table public.worker_requests add constraint worker_requests_status
   check (status in ('new', 'accepted', 'rejected') and sponsorship in ('A', 'O'));
@@ -101,12 +107,14 @@ alter table public.worker_requests add constraint worker_requests_status
 alter table public.worker_requests drop constraint if exists worker_requests_v2_fields;
 alter table public.worker_requests add constraint worker_requests_v2_fields check (
   (email is null or (char_length(email) <= 150 and email ~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$'))
-  and qualification_photo ~ '^[0-9a-f-]{36}[.]jpg$') not valid;
-grant insert (email, qualification, qualification_photo) on public.worker_requests to anon;
+  and qualification_photo ~ '^[0-9a-f-]{36}[.]jpg$'
+  and license_photo ~ '^[0-9a-f-]{36}[.]jpg$') not valid;
+grant insert (email, qualification, qualification_photo, license_photo) on public.worker_requests to anon;
 
 
 -- الفورم بيبعت مؤهل من القائمة، وصورته إجبارية إلا مع "لا يوجد".
--- المؤهل الفاضي مسموح علشان الفورم المنشور قبل كده يفضل شغال لحد النشر
+-- صورة الرخصة ماتتبعتش غير مع "معاه رخصة".
+-- المؤهل الفاضي، والرخصة من غير صورة، مسموحين علشان الفورم المنشور قبل كده يفضل شغال لحد النشر
 drop policy if exists worker_requests_submit_only on public.worker_requests;
 create policy worker_requests_submit_only on public.worker_requests
   for insert to anon
@@ -114,11 +122,15 @@ create policy worker_requests_submit_only on public.worker_requests
     employee_code is null and accepted_at is null
     and case
       when qualification is null or qualification = 'لا يوجد' then qualification_photo is null
-      else qualification in ('Matric', 'FA', 'FSC', 'I Com', 'B Com', 'DAE', 'BS')
+      else qualification in ('Matric', 'FA', 'FSC', 'I Com', 'B Com', 'DAE', 'BS', 'SSC', 'HSC', 'Diploma')
            and qualification_photo is not null and qualification_photo not in (iqama_photo, passport_photo)
-    end);
+    end
+    and (license_photo is null
+         or (has_license is not distinct from 'نعم' and license_photo not in (iqama_photo, passport_photo)
+             and license_photo is distinct from qualification_photo)));
 
 comment on column public.worker_requests.qualification_photo is 'ملف صورة المؤهل في worker-documents';
+comment on column public.worker_requests.license_photo is 'ملف صورة رخصة القيادة في worker-documents';
 comment on column public.worker_requests.is_driver        is 'بيعرف يسوق؟ (نعم / لا)';
 comment on column public.worker_requests.email            is 'الإيميل (اختياري)';
 comment on column public.worker_requests.qualification    is 'المؤهل';
@@ -143,7 +155,9 @@ alter table public.workers
   add column if not exists passport_photo text,
   add column if not exists debt_amount    numeric,
   add column if not exists debt_reason    text,
-  add column if not exists qualification_photo text;
+  add column if not exists qualification_photo text,
+  add column if not exists license_photo text;
+comment on column public.workers.license_photo is 'ملف صورة رخصة القيادة في worker-documents';
 comment on column public.workers.qualification_photo is 'ملف صورة المؤهل في worker-documents';
 comment on column public.workers.name_en        is 'الاسم بالإنجليزي';
 comment on column public.workers.passport_end   is 'نهاية الجواز';
@@ -354,10 +368,10 @@ begin
 
   insert into public.workers (code, name, name_en, iqama_no, iqama_end, iqama_profession, passport_end, arrival_date,
                               nationality, phone, email, qualification, qualification_photo, is_driver, has_license, shoe_size, uniform_size,
-                              sponsorship_type, iqama_photo, passport_photo)
+                              sponsorship_type, iqama_photo, passport_photo, license_photo)
   values (v_code, r.name, r.name_en, r.iqama_no, r.iqama_end, r.iqama_profession, r.passport_end, r.arrival_date,
           r.nationality, r.phone, r.email, r.qualification, r.qualification_photo, r.is_driver, r.has_license, r.shoe_size, r.uniform_size,
-          case p_sponsorship when 'A' then 'على الكفالة' else 'كفالة خارجية' end, r.iqama_photo, r.passport_photo);
+          case p_sponsorship when 'A' then 'على الكفالة' else 'كفالة خارجية' end, r.iqama_photo, r.passport_photo, r.license_photo);
   update public.worker_requests
      set status = 'accepted', sponsorship = p_sponsorship, employee_code = v_code,
          accepted_at = now(), decided_at = now(), decided_by = auth.uid()
@@ -571,6 +585,7 @@ select * from (
                 or has_any_column_privilege('anon', 'public.worker_issues', 'select')
                 or has_column_privilege('anon', 'public.worker_requests', 'salary', 'insert')
                 or not has_column_privilege('anon', 'public.worker_requests', 'qualification_photo', 'insert')
+                or not has_column_privilege('anon', 'public.worker_requests', 'license_photo', 'insert')
               then 'راجع' else 'تمام' end
   union all
   select 3, 'حماية RLS على الجداول', case when bool_and(relrowsecurity) then 'تمام' else 'راجع' end
