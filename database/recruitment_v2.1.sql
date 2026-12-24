@@ -1,9 +1,18 @@
 -- ============================================================
--- التوظيف: المحاسب ثم مسؤول التسكين  |  recruitment  |  الإصدار v2.0  |  2026-12-24
--- بدل v1.1، ويشتغل سواء v1.0 أو v1.1 اتشغل قبل كده أو لأ (بعد worker_requests_v1.1.sql).
+-- التوظيف: المحاسب ثم مسؤول التسكين  |  recruitment  |  الإصدار v2.1  |  2026-12-24
+-- بدل v2.0، ويشتغل سواء أي إصدار قبله اتشغل أو لأ (بعد worker_requests_v1.1.sql). الأدوار اللي اتحددت بتفضل.
 -- بعد الملف ده ماتشغلش worker_requests_v1.1.sql تاني. لو حصل، شغل الملف ده وراه.
 --
--- الجديد عن v1.1:
+-- الجديد عن v2.0:
+--   * المؤهل: Matric, FA, FSC, I Com, B Com, DAE, BS أو لا يوجد، ومعاه صورة المؤهل (للمحاسب بس).
+--   * الزي والحذاء بيتسجلوا عهدة مستهلكة على الموظف: جدول worker_issues، سطر لكل صرف
+--     (الموظف، الصنف، المقاس، التاريخ، مين صرف). الصرف الجديد سطر جديد، والقديم بيفضل في التاريخ.
+--     مدة التبديل فاضية لحد ما تتحدد، مثال لـ 3 شهور:
+--         update public.consumable_items set replace_after_months = 3 where name = 'زي السلامة';
+--     الربط بالمستودع بعدين: عمود في consumable_items بيشاور على الصنف في جدول items.
+--     الملف ده مابيلمسش items ولا stock_movements.
+--
+-- الجديد في v2.0 عن v1.1:
 --   * الفورم: الإيميل والمؤهل.
 --   * دورين بدل مسؤول واحد:
 --     المحاسب: يقبل أو يرفض، ويحدد الراتب والمديونيات وتوقيع مباشرة العمل والملاحظات. القبول بيصدر الرقم الوظيفي.
@@ -81,18 +90,36 @@ alter table public.worker_requests
   add column if not exists debt_amount      numeric,
   add column if not exists debt_reason      text,
   add column if not exists start_signed     boolean,
-  add column if not exists accountant_notes text;
+  add column if not exists accountant_notes text,
+  add column if not exists qualification_photo text;
 alter table public.worker_requests drop constraint if exists worker_requests_status;
 alter table public.worker_requests add constraint worker_requests_status
   check (status in ('new', 'accepted', 'rejected') and sponsorship in ('A', 'O'));
 
--- الإيميل اختياري. المؤهل بيقبل الاختيارات دي بس (فاضي مسموح علشان الفورم القديم يفضل شغال لحد النشر)
+-- الإيميل اختياري. اختيارات المؤهل بتتراجع وقت الإرسال (في سياسة الإرسال تحت)، علشان الطلبات القديمة
+-- اللي فيها مؤهل بصيغة تانية تفضل سليمة وتتقبل عادي
 alter table public.worker_requests drop constraint if exists worker_requests_v2_fields;
 alter table public.worker_requests add constraint worker_requests_v2_fields check (
   (email is null or (char_length(email) <= 150 and email ~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$'))
-  and qualification in ('بكالوريوس', 'دبلوما', 'ثانوية', 'لا يوجد')) not valid;
-grant insert (email, qualification) on public.worker_requests to anon;
+  and qualification_photo ~ '^[0-9a-f-]{36}[.]jpg$') not valid;
+grant insert (email, qualification, qualification_photo) on public.worker_requests to anon;
 
+
+-- الفورم بيبعت مؤهل من القائمة، وصورته إجبارية إلا مع "لا يوجد".
+-- المؤهل الفاضي مسموح علشان الفورم المنشور قبل كده يفضل شغال لحد النشر
+drop policy if exists worker_requests_submit_only on public.worker_requests;
+create policy worker_requests_submit_only on public.worker_requests
+  for insert to anon
+  with check (
+    employee_code is null and accepted_at is null
+    and case
+      when qualification is null or qualification = 'لا يوجد' then qualification_photo is null
+      else qualification in ('Matric', 'FA', 'FSC', 'I Com', 'B Com', 'DAE', 'BS')
+           and qualification_photo is not null and qualification_photo not in (iqama_photo, passport_photo)
+    end);
+
+comment on column public.worker_requests.qualification_photo is 'ملف صورة المؤهل في worker-documents';
+comment on column public.worker_requests.is_driver        is 'بيعرف يسوق؟ (نعم / لا)';
 comment on column public.worker_requests.email            is 'الإيميل (اختياري)';
 comment on column public.worker_requests.qualification    is 'المؤهل';
 comment on column public.worker_requests.status           is 'الحالة: new جديد، accepted مقبول، rejected مرفوض';
@@ -115,7 +142,9 @@ alter table public.workers
   add column if not exists iqama_photo    text,
   add column if not exists passport_photo text,
   add column if not exists debt_amount    numeric,
-  add column if not exists debt_reason    text;
+  add column if not exists debt_reason    text,
+  add column if not exists qualification_photo text;
+comment on column public.workers.qualification_photo is 'ملف صورة المؤهل في worker-documents';
 comment on column public.workers.name_en        is 'الاسم بالإنجليزي';
 comment on column public.workers.passport_end   is 'نهاية الجواز';
 comment on column public.workers.arrival_date   is 'موعد الوصول';
@@ -168,10 +197,58 @@ comment on column public.worker_onboarding.safety_uniform  is 'استلام زي
 comment on column public.worker_onboarding.safety_shoes    is 'استلام حذاء السلامة';
 comment on column public.worker_onboarding.supervisor_code is 'كود المشرف';
 
+-- العهدة المستهلكة: الأصناف، وسجل الصرف لكل موظف
+create table if not exists public.consumable_items (
+  name                 text primary key,
+  replace_after_months int check (replace_after_months > 0) -- فاضي = لسه ماتحددش
+);
+insert into public.consumable_items (name) values ('زي السلامة'), ('حذاء السلامة') on conflict do nothing;
+
+create table if not exists public.worker_issues (
+  id           bigint generated always as identity primary key,
+  worker_code  text not null references public.workers (code) on update cascade,
+  item         text not null references public.consumable_items (name) on update cascade,
+  size         text,
+  issued_on    date not null default (now() at time zone 'Asia/Riyadh')::date,
+  issued_by    uuid,
+  request_id   uuid references public.worker_requests (id), -- موجود = أول صرف من شاشة التسكين
+  created_at   timestamptz not null default now(),
+  cancelled_at timestamptz,
+  cancelled_by uuid
+);
+-- أول صرف لكل صنف مايتسجلش مرتين
+create unique index if not exists worker_issues_first_key on public.worker_issues (request_id, item) where cancelled_at is null;
+create index if not exists worker_issues_worker_idx on public.worker_issues (worker_code, item, issued_on);
+
+comment on table  public.consumable_items                      is 'أصناف العهدة المستهلكة';
+comment on column public.consumable_items.replace_after_months is 'التبديل كل كام شهر (فاضي = لسه ماتحددش)';
+comment on table  public.worker_issues              is 'سجل العهدة المستهلكة: سطر لكل صرف';
+comment on column public.worker_issues.worker_code  is 'الرقم الوظيفي';
+comment on column public.worker_issues.item         is 'الصنف';
+comment on column public.worker_issues.size         is 'المقاس';
+comment on column public.worker_issues.issued_on    is 'تاريخ الصرف';
+comment on column public.worker_issues.issued_by    is 'الحساب اللي صرف';
+comment on column public.worker_issues.request_id   is 'طلب التوظيف (لأول صرف)';
+comment on column public.worker_issues.cancelled_at is 'وقت الإلغاء، لو العلامة اتشالت (السطر مابيتمسحش)';
+comment on column public.worker_issues.cancelled_by is 'الحساب اللي ألغى';
+
+-- اللي اتعلم عليه "استلم" قبل السجل ده بيتسجل مرة واحدة، بتاريخ آخر حفظ لمهامه
+insert into public.worker_issues (worker_code, item, size, issued_on, issued_by, request_id)
+select w.code, x.item, x.size, (o.updated_at at time zone 'Asia/Riyadh')::date, o.updated_by, r.id
+  from public.worker_onboarding o
+  join public.worker_requests r on r.id = o.request_id
+  join public.workers w on w.code = r.employee_code
+  cross join lateral (values ('زي السلامة', r.uniform_size, o.safety_uniform),
+                             ('حذاء السلامة', r.shoe_size, o.safety_shoes)) as x (item, size, received)
+ where x.received
+   and not exists (select 1 from public.worker_issues i where i.request_id = r.id and i.item = x.item);
+
 -- 4) القراءة: المحاسب يقرأ الطلبات والصور. مسؤول التسكين يقرأ من housing_queue بس (خانات محددة)
 alter table public.housings          enable row level security;
 alter table public.worker_onboarding enable row level security;
-revoke all on public.housings, public.worker_onboarding from public, anon, authenticated;
+alter table public.consumable_items  enable row level security;
+alter table public.worker_issues     enable row level security;
+revoke all on public.housings, public.worker_onboarding, public.consumable_items, public.worker_issues from public, anon, authenticated;
 grant select on public.worker_requests, public.housings to authenticated;
 
 drop policy if exists worker_requests_officer_read   on public.worker_requests;
@@ -276,10 +353,10 @@ begin
   v_code := (last_n + 1) || '-' || p_sponsorship;
 
   insert into public.workers (code, name, name_en, iqama_no, iqama_end, iqama_profession, passport_end, arrival_date,
-                              nationality, phone, email, qualification, is_driver, has_license, shoe_size, uniform_size,
+                              nationality, phone, email, qualification, qualification_photo, is_driver, has_license, shoe_size, uniform_size,
                               sponsorship_type, iqama_photo, passport_photo)
   values (v_code, r.name, r.name_en, r.iqama_no, r.iqama_end, r.iqama_profession, r.passport_end, r.arrival_date,
-          r.nationality, r.phone, r.email, r.qualification, r.is_driver, r.has_license, r.shoe_size, r.uniform_size,
+          r.nationality, r.phone, r.email, r.qualification, r.qualification_photo, r.is_driver, r.has_license, r.shoe_size, r.uniform_size,
           case p_sponsorship when 'A' then 'على الكفالة' else 'كفالة خارجية' end, r.iqama_photo, r.passport_photo);
   update public.worker_requests
      set status = 'accepted', sponsorship = p_sponsorship, employee_code = v_code,
@@ -318,20 +395,41 @@ end $$;
 
 -- 7) عمليات مسؤول التسكين
 -- المقبولين بس، والخانات اللي محتاجها بس
-create or replace function public.housing_queue() returns table (
+drop function if exists public.housing_queue();
+create function public.housing_queue() returns table (
   id uuid, employee_code text, name text, name_en text, nationality text, phone text, arrival_date date,
   accepted_at timestamptz, uniform_size text, shoe_size text,
-  housing_id bigint, bed_confirmed boolean, safety_uniform boolean, safety_shoes boolean, supervisor_code text)
+  housing_id bigint, bed_confirmed boolean, safety_uniform boolean, safety_shoes boolean, supervisor_code text,
+  uniform_issued_on date, shoes_issued_on date)
 language plpgsql stable security definer set search_path = '' as $$
 begin
   perform private.require_role('housing');
   return query
     select r.id, r.employee_code, r.name, r.name_en, r.nationality, r.phone, r.arrival_date,
            r.accepted_at, r.uniform_size, r.shoe_size,
-           o.housing_id, o.bed_confirmed, o.safety_uniform, o.safety_shoes, o.supervisor_code
+           o.housing_id, o.bed_confirmed, o.safety_uniform, o.safety_shoes, o.supervisor_code,
+           (select i.issued_on from public.worker_issues i
+             where i.request_id = r.id and i.item = 'زي السلامة' and i.cancelled_at is null),
+           (select i.issued_on from public.worker_issues i
+             where i.request_id = r.id and i.item = 'حذاء السلامة' and i.cancelled_at is null)
       from public.worker_requests r join public.worker_onboarding o on o.request_id = r.id
      where r.status = 'accepted'
      order by r.accepted_at;
+end $$;
+
+-- تسجيل أول صرف عهدة أو إلغاؤه. الحفظ مرتين مابيكررش، وشيل العلامة بيلغي السطر من غير ما يمسحه
+create or replace function private.set_first_issue(p_id uuid, p_item text, p_received boolean) returns void
+language plpgsql set search_path = '' as $$
+begin
+  if p_received then
+    insert into public.worker_issues (worker_code, item, size, issued_by, request_id)
+    select r.employee_code, p_item, case p_item when 'زي السلامة' then r.uniform_size else r.shoe_size end, auth.uid(), r.id
+      from public.worker_requests r where r.id = p_id
+    on conflict (request_id, item) where cancelled_at is null do nothing;
+  else
+    update public.worker_issues set cancelled_at = now(), cancelled_by = auth.uid()
+     where request_id = p_id and item = p_item and cancelled_at is null;
+  end if;
 end $$;
 
 -- السرير مايتأكدش من غير سكن
@@ -356,6 +454,8 @@ begin
   if not found then
     raise exception 'الموظف ده مالوش قائمة مهام.';
   end if;
+  perform private.set_first_issue(p_id, 'زي السلامة', coalesce(p_safety_uniform, false));
+  perform private.set_first_issue(p_id, 'حذاء السلامة', coalesce(p_safety_shoes, false));
   update public.workers w
      set housing_location = (select h.name from public.housings h where h.id = p_housing_id)
     from public.worker_requests r
@@ -468,12 +568,14 @@ select * from (
          case when has_any_column_privilege('anon', 'public.worker_requests', 'select')
                 or has_any_column_privilege('anon', 'public.worker_onboarding', 'select')
                 or has_any_column_privilege('anon', 'public.housings', 'select')
+                or has_any_column_privilege('anon', 'public.worker_issues', 'select')
                 or has_column_privilege('anon', 'public.worker_requests', 'salary', 'insert')
-                or not has_column_privilege('anon', 'public.worker_requests', 'qualification', 'insert')
+                or not has_column_privilege('anon', 'public.worker_requests', 'qualification_photo', 'insert')
               then 'راجع' else 'تمام' end
   union all
   select 3, 'حماية RLS على الجداول', case when bool_and(relrowsecurity) then 'تمام' else 'راجع' end
   from pg_class where oid in ('public.worker_requests'::regclass, 'public.worker_onboarding'::regclass,
+                              'public.worker_issues'::regclass, 'public.consumable_items'::regclass,
                               'public.housings'::regclass, 'public.workers'::regclass, 'storage.objects'::regclass)
   union all
   select 4, 'عدد المحاسبين', count(*)::text from private.staff_roles where role = 'accountant'

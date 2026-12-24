@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- شاشة التوظيف (المحاسب ومسؤول التسكين) | الإصدار v2.0 | 2026-12-24 -->
+<!-- شاشة التوظيف (المحاسب ومسؤول التسكين) | الإصدار v2.1 | 2026-12-24 -->
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
@@ -53,7 +53,7 @@
         .choice { display: flex; align-items: center; gap: .6rem; min-height: 48px; margin: 0 0 .6rem; padding: .5rem .9rem; font-size: 1rem;
             border: 1px solid #94a3b8; border-radius: .75rem; cursor: pointer; }
         .choice:has(input:checked) { background: #eff6ff; border-color: #2563eb; }
-        .choice input { width: 1.2rem; height: 1.2rem; margin: 0; accent-color: #2563eb; }
+        .choice input { flex: none; width: 1.2rem; height: 1.2rem; margin: 0; accent-color: #2563eb; }
         .inline { display: flex; gap: .5rem; }
         .inline input { flex: 1; min-width: 0; }
         .expired { font-weight: 700; color: #b91c1c; }
@@ -97,7 +97,7 @@
         <div id="rows"></div>
     </section>
     <section id="detail" hidden></section>
-    <footer>v2.0</footer>
+    <footer>v2.1</footer>
 </main>
 <dialog id="viewer"><img alt="الصورة بالحجم الكامل"><button type="button" class="plain">إغلاق</button></dialog>
 
@@ -275,7 +275,7 @@
         const facts = accountant ? [['الاسم بالعربي', r.name], ['الاسم بالإنجليزي', r.name_en], ['الجنسية', r.nationality], ['رقم الجوال', r.phone, true],
             ['الإيميل', r.email, true], ['المؤهل', r.qualification],
             ['رقم الإقامة', r.iqama_no, true], ['نهاية الإقامة', date(r.iqama_end), false, iqamaDays(r.iqama_end)], ['مهنة الإقامة', r.iqama_profession],
-            ['نهاية الجواز', date(r.passport_end)], ['موعد الوصول', date(r.arrival_date)], ['سواق؟', r.is_driver], ['رخصة؟', r.has_license],
+            ['نهاية الجواز', date(r.passport_end)], ['موعد الوصول', date(r.arrival_date)], ['بيعرف يسوق؟', r.is_driver], ['رخصة؟', r.has_license],
             ['مقاس زي السلامة', r.uniform_size], ['مقاس الحذاء', r.shoe_size]]
             : [['الاسم بالعربي', r.name], ['الاسم بالإنجليزي', r.name_en], ['الجنسية', r.nationality], ['رقم الجوال', r.phone, true],
             ['موعد الوصول', date(r.arrival_date)], ['مقاس زي السلامة', r.uniform_size], ['مقاس الحذاء', r.shoe_size]];
@@ -290,7 +290,8 @@
             el('div', { className: 'card' }, el('h3', { textContent: 'البيانات' }),
                 el('dl', {}, ...facts.map(([k, v, ltr, more]) => el('div', {}, el('dt', { textContent: k }), el('dd', {}, el('span', { className: ltr ? 'code' : '', textContent: v || '—' }), more && el('div', {}, more)))))),
             accountant ? el('div', { className: 'card' }, el('h3', { textContent: 'الصور' }),
-                el('div', { className: 'photos' }, photo('الإقامة', r.iqama_photo), photo('الجواز', r.passport_photo))) : null,
+                el('div', { className: 'photos' }, photo('الإقامة', r.iqama_photo), photo('الجواز', r.passport_photo),
+                    r.qualification_photo ? photo('المؤهل', r.qualification_photo) : null)) : null,
             ...(accountant && r.status === 'new' ? decisionCards(r) : [])
         ].filter(Boolean));
         scrollTo(0, 0);
@@ -302,7 +303,7 @@
     const field = (id, text, input, hint) => el('div', { className: 'field' }, el('label', { htmlFor: id, textContent: text }), Object.assign(input, { id }),
         hint ? el('p', { className: 'hint', textContent: hint }) : null);
 
-    // 1600 تلقائي، 1700 لو بيسوق، 1800 لو بيسوق ومعاه رخصة
+    // 1600 تلقائي، 1700 لو بيعرف يسوق، 1800 لو بيعرف يسوق ومعاه رخصة
     const defaultSalary = r => r.is_driver !== 'نعم' ? 1600 : r.has_license === 'نعم' ? 1800 : 1700;
 
     // خانات المحاسب، مشتركة بين القبول والتعديل بعده
@@ -316,7 +317,7 @@
         const setDebt = v => () => { debt = v; debtBox.hidden = !v; };
         return {
             nodes: [
-                field('salary', 'الراتب (ريال)', salary, `الراتب التلقائي ${defaultSalary(r)} (سواق: ${r.is_driver || '—'}، رخصة: ${r.has_license || '—'})، وتقدر تعدله.`),
+                field('salary', 'الراتب (ريال)', salary, `الراتب التلقائي ${defaultSalary(r)} (بيعرف يسوق: ${r.is_driver || '—'}، رخصة: ${r.has_license || '—'})، وتقدر تعدله.`),
                 el('span', { className: 'label', textContent: 'هل هيتسجل عليه مديونيات؟' }),
                 el('div', { className: 'pair' }, choice('debt', 'yes', 'نعم', debt === true, setDebt(true)), choice('debt', 'no', 'لا', debt === false, setDebt(false))),
                 debtBox,
@@ -376,9 +377,10 @@
             const input = el('input', { type: 'checkbox', checked: !!checked });
             return [input, el('label', { className: 'choice' }, input, text)];
         };
+        const issued = on => on ? ` · مسجل عهدة عليه بتاريخ ${date(on)}` : '';
         const [bed, bedRow] = check('تأكيد وجود سرير', r.bed_confirmed);
-        const [uniform, uniformRow] = check(`استلام زي السلامة (مقاس ${r.uniform_size || '—'})`, r.safety_uniform);
-        const [shoes, shoesRow] = check(`استلام حذاء السلامة (مقاس ${r.shoe_size || '—'})`, r.safety_shoes);
+        const [uniform, uniformRow] = check(`استلام زي السلامة (مقاس ${r.uniform_size || '—'})${issued(r.uniform_issued_on)}`, r.safety_uniform);
+        const [shoes, shoesRow] = check(`استلام حذاء السلامة (مقاس ${r.shoe_size || '—'})${issued(r.shoes_issued_on)}`, r.safety_shoes);
 
         const housing = el('select', {});
         const fillHousing = value => {
