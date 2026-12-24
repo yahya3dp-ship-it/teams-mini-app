@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- فورم الموظفين الجدد | الإصدار v1.6 | 2026-12-24 -->
+<!-- فورم الموظفين الجدد | الإصدار v1.7 | 2026-12-24 -->
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
@@ -43,6 +43,27 @@
         input[type=file] { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; opacity: 0; }
         .field:has([type=file][aria-invalid=true]) .photo { border-color: #dc2626; }
         .preview { display: block; width: 100%; max-height: 320px; object-fit: contain; margin-top: .6rem; border-radius: .75rem; background: #e2e8f0; }
+        .again { min-height: 44px; margin-top: .5rem; font-size: .95rem; color: #1d4ed8; background: #eff6ff; border: 1px solid #93c5fd; }
+        #crop { width: 100%; max-width: none; height: 100vh; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; color: #fff; background: #0f172a; overflow: hidden; }
+        #crop[open] { display: flex; flex-direction: column; }
+        #crop-head { padding: .8rem 1rem .2rem; text-align: center; }
+        #crop-head h2 { margin: 0; font-size: 1.05rem; }
+        #crop-head p { margin: .1rem 0 0; font-size: .95rem; }
+        #crop-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; touch-action: none; }
+        #crop-area { position: relative; flex: none; }
+        #crop-area canvas { display: block; width: 100%; height: 100%; }
+        #crop-frame { position: absolute; border: 2px solid #fff; box-shadow: 0 0 0 4000px rgba(15, 23, 42, .65); cursor: move; }
+        #crop-frame button { position: absolute; width: 48px; min-height: 48px; padding: 0; background: none; touch-action: none; }
+        #crop-frame button::after { content: ''; position: absolute; inset: 12px; border-radius: 50%; background: #2563eb; border: 3px solid #fff; }
+        #crop-frame [data-x="0"] { left: -25px; }
+        #crop-frame [data-x="1"] { right: -25px; }
+        #crop-frame [data-y="0"] { top: -25px; }
+        #crop-frame [data-y="1"] { bottom: -25px; }
+        #crop-bar { display: flex; flex-wrap: wrap; gap: .6rem; width: 100%; max-width: 480px; margin: 0 auto; padding: .6rem 1rem 1rem; }
+        #crop-bar p { width: 100%; margin: 0; text-align: center; font-weight: 700; color: #fecaca; }
+        #crop-bar p:empty { display: none; }
+        #crop-bar button { flex: 1; font-size: 1rem; }
+        #crop-cancel, #crop-rotate { background: #334155; }
         .choices { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
         .choices label { display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 48px; margin: 0;
             font-size: 1rem; border: 1px solid #94a3b8; border-radius: .75rem; cursor: pointer; }
@@ -114,6 +135,7 @@
                 <select id="qualification" name="qualification" required>
                     <option value="" data-t="choose"></option>
                     <option>Matric</option><option>FA</option><option>FSC</option><option>I Com</option><option>B Com</option><option>DAE</option><option>BS</option>
+                    <option>SSC</option><option>HSC</option><option>Diploma</option>
                     <option value="لا يوجد" data-t="q_none"></option>
                 </select>
             </div>
@@ -133,6 +155,7 @@
                 <label class="photo" for="iqama_photo" data-t="iqama_photo_pick"></label>
                 <input id="iqama_photo" type="file" accept="image/*" aria-labelledby="iqama_photo-label" required>
                 <img class="preview" id="iqama_photo-preview" alt="" hidden>
+                <button type="button" class="again" id="iqama_photo-crop" data-t="crop_again" hidden></button>
                 <p class="hint" id="iqama_photo-hint" aria-live="polite"></p>
             </div>
             <div class="field">
@@ -157,6 +180,7 @@
                 <label class="photo" for="passport_photo" data-t="passport_photo_pick"></label>
                 <input id="passport_photo" type="file" accept="image/*" aria-labelledby="passport_photo-label" required>
                 <img class="preview" id="passport_photo-preview" alt="" hidden>
+                <button type="button" class="again" id="passport_photo-crop" data-t="crop_again" hidden></button>
                 <p class="hint" id="passport_photo-hint" aria-live="polite"></p>
             </div>
             <div class="field">
@@ -187,6 +211,14 @@
                     <label><input type="radio" name="has_license" value="لا"> <span data-t="no"></span></label>
                 </div>
             </div>
+            <div class="field" id="license_photo-field" hidden>
+                <span class="label" id="license_photo-label" data-t="license_photo"></span>
+                <label class="photo" for="license_photo" data-t="license_photo_pick"></label>
+                <input id="license_photo" type="file" accept="image/*" aria-labelledby="license_photo-label">
+                <img class="preview" id="license_photo-preview" alt="" hidden>
+                <button type="button" class="again" id="license_photo-crop" data-t="crop_again" hidden></button>
+                <p class="hint" id="license_photo-hint" aria-live="polite"></p>
+            </div>
             <div class="field">
                 <label for="shoe_size" data-t="shoe_size"></label>
                 <input id="shoe_size" name="shoe_size" class="ltr" inputmode="numeric" maxlength="4" placeholder="42" required>
@@ -210,8 +242,27 @@
         <p data-t="done_more"></p>
     </section>
     </div>
-    <footer>v1.6</footer>
+    <footer>v1.7</footer>
 </main>
+
+<dialog id="crop" aria-labelledby="crop-title">
+    <div id="crop-head"><h2 id="crop-title"></h2><p data-t="crop_help"></p></div>
+    <div id="crop-stage" dir="ltr">
+        <div id="crop-area">
+            <canvas></canvas>
+            <div id="crop-frame">
+                <button type="button" data-x="0" data-y="0" aria-label="↖"></button><button type="button" data-x="1" data-y="0" aria-label="↗"></button>
+                <button type="button" data-x="0" data-y="1" aria-label="↙"></button><button type="button" data-x="1" data-y="1" aria-label="↘"></button>
+            </div>
+        </div>
+    </div>
+    <div id="crop-bar">
+        <p id="crop-error" role="alert"></p>
+        <button type="button" id="crop-cancel" data-t="crop_cancel"></button>
+        <button type="button" id="crop-rotate" data-t="crop_rotate"></button>
+        <button type="button" id="crop-done" data-t="crop_done"></button>
+    </div>
+</dialog>
 
 <script src="supabase-config.js"></script>
 <script>
@@ -236,6 +287,8 @@
             passport_photo: 'Photo of the passport', passport_photo_pick: 'Take or choose a photo of the passport',
             passport_end: 'Passport expiry date', arrival_date: 'Arrival date',
             is_driver: 'Do you know how to drive?', has_license: 'Do you have a driving licence?', yes: 'Yes', no: 'No',
+            license_photo: 'Photo of the driving licence', license_photo_pick: 'Take or choose a photo of the licence',
+            crop_help: 'Drag the corners so that only the document is inside the frame.', crop_rotate: 'Rotate', crop_done: 'Done', crop_cancel: 'Cancel', crop_again: 'Crop again', e_crop: 'The selected part is too small to read. Make the frame bigger.',
             shoe_size: 'Shoe size', uniform_size: 'Safety uniform size', choose: 'Choose', send: 'Send', sending: 'Sending...',
             done: 'Your details have been sent', done_more: 'The office will review them. You can close this page.',
             preparing: 'Preparing the photo...', photo_check: 'Check that the writing is clear. To change the photo, tap the box again.',
@@ -263,6 +316,8 @@
             passport_photo: 'پاسپورٹ کی تصویر', passport_photo_pick: 'پاسپورٹ کی تصویر لیں یا منتخب کریں',
             passport_end: 'پاسپورٹ ختم ہونے کی تاریخ', arrival_date: 'پہنچنے کی تاریخ',
             is_driver: 'کیا آپ گاڑی چلانا جانتے ہیں؟', has_license: 'کیا آپ کے پاس ڈرائیونگ لائسنس ہے؟', yes: 'ہاں', no: 'نہیں',
+            license_photo: 'ڈرائیونگ لائسنس کی تصویر', license_photo_pick: 'لائسنس کی تصویر لیں یا منتخب کریں',
+            crop_help: 'کونوں کو کھینچیں تاکہ فریم کے اندر صرف دستاویز رہے۔', crop_rotate: 'گھمائیں', crop_done: 'ٹھیک ہے', crop_cancel: 'منسوخ کریں', crop_again: 'دوبارہ کاٹیں', e_crop: 'منتخب حصہ بہت چھوٹا ہے اور پڑھا نہیں جا سکتا۔ فریم بڑا کریں۔',
             shoe_size: 'جوتے کا سائز', uniform_size: 'حفاظتی لباس کا سائز', choose: 'منتخب کریں', send: 'بھیجیں', sending: 'بھیجا جا رہا ہے...',
             done: 'آپ کی معلومات بھیج دی گئی ہیں', done_more: 'دفتر ان کا جائزہ لے گا۔ آپ یہ صفحہ بند کر سکتے ہیں۔',
             preparing: 'تصویر تیار ہو رہی ہے...', photo_check: 'دیکھ لیں کہ لکھائی صاف ہے۔ تصویر بدلنے کے لیے خانے کو دوبارہ دبائیں۔',
@@ -290,6 +345,8 @@
             passport_photo: 'পাসপোর্টের ছবি', passport_photo_pick: 'পাসপোর্টের ছবি তুলুন বা বেছে নিন',
             passport_end: 'পাসপোর্টের মেয়াদ শেষের তারিখ', arrival_date: 'পৌঁছানোর তারিখ',
             is_driver: 'আপনি কি গাড়ি চালাতে জানেন?', has_license: 'আপনার কি ড্রাইভিং লাইসেন্স আছে?', yes: 'হ্যাঁ', no: 'না',
+            license_photo: 'ড্রাইভিং লাইসেন্সের ছবি', license_photo_pick: 'লাইসেন্সের ছবি তুলুন বা বেছে নিন',
+            crop_help: 'কোণগুলো টেনে ফ্রেমের ভেতরে শুধু কাগজটি রাখুন।', crop_rotate: 'ঘোরান', crop_done: 'ঠিক আছে', crop_cancel: 'বাতিল', crop_again: 'আবার ক্রপ করুন', e_crop: 'বাছাই করা অংশটি খুব ছোট, লেখা পড়া যাবে না। ফ্রেম বড় করুন।',
             shoe_size: 'জুতার সাইজ', uniform_size: 'সুরক্ষা পোশাকের সাইজ', choose: 'বেছে নিন', send: 'পাঠান', sending: 'পাঠানো হচ্ছে...',
             done: 'আপনার তথ্য পাঠানো হয়েছে', done_more: 'অফিস তথ্যগুলো যাচাই করবে। আপনি এই পেজটি বন্ধ করতে পারেন।',
             preparing: 'ছবি প্রস্তুত হচ্ছে...', photo_check: 'লেখা পরিষ্কার দেখা যাচ্ছে কিনা দেখে নিন। ছবি বদলাতে ঘরটিতে আবার চাপুন।',
@@ -317,6 +374,8 @@
             passport_photo: 'صورة الجواز', passport_photo_pick: 'التقط أو اختر صورة الجواز',
             passport_end: 'تاريخ انتهاء الجواز (ميلادي)', arrival_date: 'موعد الوصول (ميلادي)',
             is_driver: 'هل تعرف قيادة السيارة؟', has_license: 'هل معك رخصة قيادة؟', yes: 'نعم', no: 'لا',
+            license_photo: 'صورة رخصة القيادة', license_photo_pick: 'التقط أو اختر صورة الرخصة',
+            crop_help: 'اسحب الزوايا ليبقى المستند وحده داخل الإطار.', crop_rotate: 'تدوير', crop_done: 'تم', crop_cancel: 'إلغاء', crop_again: 'إعادة القص', e_crop: 'الجزء المحدد صغير وغير مقروء. كبّر الإطار.',
             shoe_size: 'مقاس الحذاء', uniform_size: 'مقاس زي السلامة', choose: 'اختر', send: 'إرسال', sending: 'جارٍ الإرسال...',
             done: 'تم إرسال بياناتك', done_more: 'ستراجعها الإدارة. يمكنك إغلاق الصفحة.',
             preparing: 'جارٍ تجهيز الصورة...', photo_check: 'تأكد أن الكتابة واضحة. لتغيير الصورة اضغط على المربع مرة أخرى.',
@@ -343,13 +402,15 @@
 
     const $ = id => document.getElementById(id);
     const form = $('form');
-    const PHOTOS = ['qualification_photo', 'iqama_photo', 'passport_photo'];
-    // صورة المؤهل مطلوبة بس لو فيه مؤهل
-    const needed = f => f !== 'qualification_photo' || !['', 'لا يوجد'].includes($('qualification').value);
+    const PHOTOS = ['qualification_photo', 'iqama_photo', 'passport_photo', 'license_photo'];
+    const CROPPED = ['iqama_photo', 'passport_photo', 'license_photo']; // الصور اللي بتتقص قبل الإرسال
+    // صورة المؤهل مطلوبة بس لو فيه مؤهل، وصورة الرخصة بس لو معاه رخصة
+    const needed = f => f === 'qualification_photo' ? !['', 'لا يوجد'].includes($('qualification').value)
+        : f === 'license_photo' ? form.elements.has_license.value === 'نعم' : true;
     const DATES = ['iqama_end', 'passport_end', 'arrival_date'];
-    // بترتيب ظهورها في الصفحة، وكلها إجبارية ما عدا الإيميل، وصورة المؤهل لو مفيش مؤهل
+    // بترتيب ظهورها في الصفحة، وكلها إجبارية ما عدا الإيميل، وصورة المؤهل لو مفيش مؤهل، وصورة الرخصة لو مفيش رخصة
     const FIELDS = ['name', 'name_en', 'nationality', 'phone', 'email', 'qualification', 'qualification_photo', 'iqama_photo', 'iqama_no', 'iqama_end', 'iqama_profession',
-        'passport_photo', 'passport_end', 'arrival_date', 'is_driver', 'has_license', 'shoe_size', 'uniform_size'];
+        'passport_photo', 'passport_end', 'arrival_date', 'is_driver', 'has_license', 'license_photo', 'shoe_size', 'uniform_size'];
 
     $('test-banner').hidden = !TEST_MODE;
     $('offline-banner').hidden = connected;
@@ -407,9 +468,21 @@
 
     // ===== الصور =====
     // الصورة بتتصغر على الموبايل قبل الرفع (الكتابة تفضل مقروءة)، وده كمان بيشيل موقع التصوير من الملف
-    const MAX_SIDE = 2000, MIN_SIDE = 600, MAX_BYTES = 3 * 1024 * 1024;
-    const photos = {}; // لكل خانة: { file: اسم الملف العشوائي, blob, uploaded }
-    async function shrink(file) {
+    const MAX_SIDE = 2000, WORK_SIDE = 3000, MIN_SIDE = 600, MIN_CROP = 400, MAX_BYTES = 3 * 1024 * 1024;
+    const photos = {}; // لكل خانة: { file: اسم الملف العشوائي, blob, uploaded, source: الصورة الأصلية, crop: آخر اقتصاص }
+    const WHOLE = { x: 0, y: 0, w: 1, h: 1 }; // الإطار كنسبة من الصورة
+
+    function newCanvas(width, height) {
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(width);
+        canvas.height = Math.round(height);
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.imageSmoothingQuality = 'high';
+        return [canvas, ctx];
+    }
+    async function openImage(file) {
         const url = URL.createObjectURL(file);
         try {
             const img = new Image();
@@ -417,50 +490,174 @@
             await img.decode();
             const side = Math.max(img.naturalWidth, img.naturalHeight);
             if (side < MIN_SIDE) throw new Error('small');
-            const scale = Math.min(1, MAX_SIDE / side);
-            const canvas = document.createElement('canvas');
-            canvas.width = Math.round(img.naturalWidth * scale);
-            canvas.height = Math.round(img.naturalHeight * scale);
-            const ctx = canvas.getContext('2d');
-            ctx.fillStyle = '#fff';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            const scale = Math.min(1, WORK_SIDE / side);
+            const [canvas, ctx] = newCanvas(img.naturalWidth * scale, img.naturalHeight * scale);
             ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            for (const quality of [0.85, 0.7, 0.5]) {
-                const blob = await new Promise(done => canvas.toBlob(done, 'image/jpeg', quality));
-                if (blob && blob.size <= MAX_BYTES) return blob;
-            }
-            throw new Error('big');
+            return canvas;
         } finally {
             URL.revokeObjectURL(url);
         }
     }
-    $('qualification').addEventListener('change', () => { $('qualification_photo-field').hidden = !needed('qualification_photo'); });
+    function quarterTurn(from) {
+        const [canvas, ctx] = newCanvas(from.height, from.width);
+        ctx.translate(canvas.width, 0);
+        ctx.rotate(Math.PI / 2);
+        ctx.drawImage(from, 0, 0);
+        return canvas;
+    }
+    async function toJpeg(from, box) {
+        const w = box.w * from.width, h = box.h * from.height;
+        const scale = Math.min(1, MAX_SIDE / Math.max(w, h));
+        const [canvas, ctx] = newCanvas(Math.max(1, w * scale), Math.max(1, h * scale));
+        ctx.drawImage(from, box.x * from.width, box.y * from.height, w, h, 0, 0, canvas.width, canvas.height);
+        for (const quality of [0.85, 0.7, 0.5]) {
+            const blob = await new Promise(done => canvas.toBlob(done, 'image/jpeg', quality));
+            if (blob && blob.size <= MAX_BYTES) return blob;
+        }
+        throw new Error('big');
+    }
+
+    // ===== الاقتصاص =====
+    // الإطار بيبدأ على الصورة كلها: اللي يدوس "تم" من غير ما يحرك حاجة مايضيعش منه جزء من المستند
+    const cropDialog = $('crop'), cropArea = $('crop-area'), cropFrame = $('crop-frame');
+    let cropping = null; // { canvas, box, turns, finish, closed }
+    function drawCrop() {
+        if (!cropping) return;
+        const { canvas, box } = cropping, stage = $('crop-stage');
+        const scale = Math.min((stage.clientWidth - 60) / canvas.width, (stage.clientHeight - 60) / canvas.height);
+        cropArea.style.width = canvas.width * scale + 'px';
+        cropArea.style.height = canvas.height * scale + 'px';
+        for (const [side, value] of [['left', box.x], ['top', box.y], ['width', box.w], ['height', box.h]]) cropFrame.style[side] = value * 100 + '%';
+    }
+    function setCropCanvas(canvas) {
+        cropArea.querySelector('canvas').replaceWith(canvas);
+        cropping.canvas = canvas;
+        drawCrop();
+    }
+    // بيرجع { blob, crop }، أو null لو اتلغى
+    async function cropImage(f, canvas, last) {
+        for (let i = 0; i < (last?.turns || 0); i++) canvas = quarterTurn(canvas);
+        while (cropping) await cropping.closed; // صورة خانة تانية لسه مفتوحة
+        let finish;
+        const closed = new Promise(done => { finish = done; });
+        cropping = { box: { ...(last?.box || WHOLE) }, turns: last?.turns || 0, finish, closed };
+        $('crop-title').textContent = t(f);
+        $('crop-error').textContent = '';
+        cropDialog.showModal();
+        setCropCanvas(canvas);
+        $('crop-done').focus();
+        return closed;
+    }
+    function closeCrop(result) {
+        if (!cropping) return;
+        const { canvas, finish } = cropping;
+        cropping = null;
+        cropDialog.close();
+        canvas.width = canvas.height = 0; // الموبايلات الضعيفة محتاجة الذاكرة ترجع على طول
+        finish(result);
+    }
+    $('crop-cancel').addEventListener('click', () => closeCrop(null));
+    // زرار الرجوع في أندرويد أو Esc
+    cropDialog.addEventListener('cancel', e => { e.preventDefault(); closeCrop(null); });
+    cropDialog.addEventListener('close', () => { if (!cropDialog.open) closeCrop(null); });
+    $('crop-rotate').addEventListener('click', () => {
+        const { canvas, box } = cropping;
+        cropping.box = { x: 1 - box.y - box.h, y: box.x, w: box.h, h: box.w };
+        cropping.turns = (cropping.turns + 1) % 4;
+        setCropCanvas(quarterTurn(canvas));
+        canvas.width = canvas.height = 0;
+    });
+    $('crop-done').addEventListener('click', async () => {
+        const now = cropping, { canvas, box, turns } = now;
+        if (Math.max(box.w * canvas.width, box.h * canvas.height) < MIN_CROP) {
+            $('crop-error').textContent = t('e_crop');
+            drawCrop();
+            return;
+        }
+        $('crop-done').disabled = $('crop-rotate').disabled = true;
+        const blob = await toJpeg(canvas, box).catch(() => null);
+        $('crop-done').disabled = $('crop-rotate').disabled = false;
+        if (cropping !== now) return; // اتلغى في نفس الوقت
+        closeCrop({ blob, crop: { box, turns } });
+    });
+    // تحريك ركن أو الإطار كله. المسافات كنسبة من الصورة
+    function moveCrop(start, handle, dx, dy) {
+        const clamp = (v, min, max) => Math.min(Math.max(v, min), max);
+        const box = { ...start };
+        const least = { w: Math.min(1, 70 / cropArea.clientWidth), h: Math.min(1, 70 / cropArea.clientHeight) };
+        for (const [pos, size, side, d] of [['x', 'w', handle?.dataset.x, dx], ['y', 'h', handle?.dataset.y, dy]]) {
+            const end = start[pos] + start[size];
+            if (side === undefined) box[pos] = clamp(start[pos] + d, 0, 1 - start[size]);
+            else if (side === '1') box[size] = clamp(end + d, Math.min(1, start[pos] + least[size]), 1) - start[pos];
+            else { box[pos] = clamp(start[pos] + d, 0, Math.max(0, end - least[size])); box[size] = end - box[pos]; }
+        }
+        cropping.box = box;
+        $('crop-error').textContent = '';
+        drawCrop();
+    }
+    let drag = null;
+    cropFrame.addEventListener('pointerdown', e => {
+        if (drag || !cropping) return;
+        drag = { id: e.pointerId, x: e.clientX, y: e.clientY, box: cropping.box, handle: e.target.closest('button') };
+        cropFrame.setPointerCapture(e.pointerId);
+        e.preventDefault();
+    });
+    cropFrame.addEventListener('pointermove', e => {
+        if (!cropping || drag?.id !== e.pointerId) return;
+        moveCrop(drag.box, drag.handle, (e.clientX - drag.x) / cropArea.clientWidth, (e.clientY - drag.y) / cropArea.clientHeight);
+    });
+    for (const end of ['pointerup', 'pointercancel']) cropFrame.addEventListener(end, e => { if (drag?.id === e.pointerId) drag = null; });
+    cropFrame.addEventListener('keydown', e => {
+        const step = { ArrowLeft: [-.02, 0], ArrowRight: [.02, 0], ArrowUp: [0, -.02], ArrowDown: [0, .02] }[e.key];
+        if (!step) return;
+        e.preventDefault();
+        moveCrop(cropping.box, e.target.closest('button'), ...step);
+    });
+    addEventListener('resize', drawCrop);
+
+    form.addEventListener('change', () => {
+        for (const f of ['qualification_photo', 'license_photo']) $(f + '-field').hidden = !needed(f);
+    });
     const setError = (f, text) => {
         $(f + '-error').textContent = text;
         $(f).setAttribute('aria-invalid', String(!!text));
     };
-    for (const f of PHOTOS) $(f).addEventListener('change', async () => {
-        const file = $(f).files[0];
-        if (!file) return;
-        const preview = $(f + '-preview');
-        delete photos[f];
-        preview.hidden = true;
+    function showPhoto(f) {
+        const preview = $(f + '-preview'), photo = photos[f];
+        URL.revokeObjectURL(preview.src);
+        if (photo) preview.src = URL.createObjectURL(photo.blob); else preview.removeAttribute('src');
+        preview.hidden = !photo;
+        if ($(f + '-crop')) $(f + '-crop').hidden = !photo?.crop;
+        $(f + '-hint').textContent = photo ? t('photo_check') : '';
+    }
+    const latest = {}; // آخر صورة اختارها الموظف لكل خانة
+    async function takePhoto(f, source, last) {
+        latest[f] = source;
         setError(f, '');
         $(f + '-hint').textContent = t('preparing');
         try {
-            const blob = await shrink(file);
-            if ($(f).files[0] !== file) return; // الموظف اختار صورة تانية في نفس الوقت
-            photos[f] = { file: newId() + '.jpg', blob, uploaded: false };
-            URL.revokeObjectURL(preview.src);
-            preview.src = URL.createObjectURL(blob);
-            preview.hidden = false;
-            $(f + '-hint').textContent = t('photo_check');
+            const canvas = await openImage(source);
+            if (latest[f] !== source) return; // الموظف اختار صورة تانية في نفس الوقت
+            // المتصفحات القديمة اللي مافيهاش نافذة الاقتصاص بتبعت الصورة كاملة
+            const result = CROPPED.includes(f) && cropDialog.showModal ? await cropImage(f, canvas, last) : { blob: await toJpeg(canvas, WHOLE) };
+            if (latest[f] !== source) return;
+            if (result && !result.blob) throw new Error('big');
+            if (result) photos[f] = { file: newId() + '.jpg', uploaded: false, source, ...result };
+            showPhoto(f); // لو اتلغى، الصورة اللي قبلها بتفضل
         } catch (e) {
-            if ($(f).files[0] !== file) return;
-            $(f + '-hint').textContent = '';
+            if (latest[f] !== source) return;
+            delete photos[f];
+            showPhoto(f);
             setError(f, t(e.message === 'small' ? 'e_small' : 'e_open'));
         }
+    }
+    for (const f of PHOTOS) $(f).addEventListener('change', () => {
+        const file = $(f).files[0];
+        if (!file) return;
+        takePhoto(f, file);
+        $(f).value = ''; // علشان لو لغى واختار نفس الصورة تاني تفتح
     });
+    for (const f of CROPPED) $(f + '-crop').addEventListener('click', () => takePhoto(f, photos[f].source, photos[f].crop));
 
     function readForm() {
         const raw = new FormData(form);
@@ -526,7 +723,7 @@
         let message = '';
         const failed = status => t(status === 400 ? 'e_data' : 'e_system');
         try {
-            // الصورتين الأول، وبعدهم الطلب. اللي اترفع مابيترفعش تاني عند إعادة الإرسال
+            // الصور الأول، وبعدهم الطلب. اللي اترفع مابيترفعش تاني عند إعادة الإرسال
             for (const photo of files) {
                 if (photo.uploaded) continue;
                 const up = await fetch(SUPABASE_URL + '/storage/v1/object/worker-documents/' + photo.file, {
@@ -561,7 +758,7 @@
             return;
         }
         form.reset();
-        for (const f of PHOTOS) { URL.revokeObjectURL($(f + '-preview').src); $(f + '-preview').removeAttribute('src'); delete photos[f]; }
+        for (const f of PHOTOS) { delete photos[f]; showPhoto(f); }
         form.hidden = true;
         $('done').hidden = false;
         $('done').focus();
