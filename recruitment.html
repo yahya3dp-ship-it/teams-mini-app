@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<!-- شاشة مسؤول التوظيف | الإصدار v1.1 | 2026-12-24 -->
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <!-- مفيش أي سكريبت خارجي، والاتصال مسموح بـ Supabase بس -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob:; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://*.supabase.co; base-uri 'none'; form-action 'none'">
+    <title>مسؤول التوظيف</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: 'Cairo', Tahoma, sans-serif; background: #f1f5f9; color: #0f172a; line-height: 1.6; }
+        header { background: linear-gradient(to left, #1d4ed8, #2563eb); color: #fff; }
+        header > div { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .9rem 1rem; }
+        header > div, main { max-width: 760px; margin: 0 auto; }
+        h1 { margin: 0; font-size: 1.2rem; font-weight: 800; }
+        h2 { margin: 0; font-size: 1.15rem; }
+        h3 { margin: 0 0 .6rem; font-size: 1rem; color: #1d4ed8; }
+        main { padding: 1rem 1rem 3rem; }
+        .card { margin-bottom: 1rem; padding: 1rem; background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; }
+        label, .label { display: block; margin-bottom: .3rem; font-size: .9rem; font-weight: 700; }
+        .field { margin-bottom: 1rem; }
+        input:not([type=radio]):not([type=checkbox]), select { width: 100%; min-height: 48px; padding: .6rem .8rem; font: inherit; font-size: 1rem;
+            color: inherit; background: #fff; border: 1px solid #94a3b8; border-radius: .75rem; }
+        :focus-visible { outline: 3px solid #93c5fd; outline-offset: 1px; }
+        button { min-height: 48px; padding: .5rem 1rem; font: inherit; font-weight: 700; color: #fff; background: #2563eb; border: 0; border-radius: .75rem; cursor: pointer; }
+        button:disabled { background: #94a3b8; cursor: default; }
+        button.plain { color: #1e293b; background: #fff; border: 1px solid #94a3b8; }
+        button.danger { color: #b91c1c; background: #fff; border: 1px solid #dc2626; }
+        header button { min-height: 44px; background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .5); }
+        .wide { width: 100%; }
+        .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4rem; margin-bottom: 1rem; }
+        .tabs button { padding: .4rem .2rem; font-size: .88rem; color: #1e293b; background: #fff; border: 1px solid #cbd5e1; }
+        .tabs [aria-selected=true] { color: #fff; background: #2563eb; border-color: #2563eb; }
+        .row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; width: 100%; margin-bottom: .6rem; padding: .9rem 1rem;
+            text-align: right; color: inherit; background: #fff; border: 1px solid #e2e8f0; }
+        .row small { display: block; font-weight: 400; color: #475569; }
+        .tag { flex: none; padding: .1rem .6rem; font-size: .85rem; font-weight: 700; border-radius: 1rem; background: #e0e7ff; color: #3730a3; }
+        dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .7rem 1rem; margin: 0; }
+        dt { font-size: .82rem; color: #475569; }
+        dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+        .photos { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
+        .photos button { display: block; width: 100%; padding: 0; background: #e2e8f0; overflow: hidden; }
+        .photos img { display: block; width: 100%; max-height: 300px; object-fit: contain; }
+        dialog { width: 100vw; height: 100vh; max-width: none; max-height: none; padding: 0; border: 0; background: #0f172a; overflow: auto; }
+        dialog img { display: block; max-width: none; margin: 0 auto; }
+        dialog button { position: fixed; top: 1rem; right: 1rem; }
+        .choice { display: flex; align-items: center; gap: .6rem; min-height: 48px; margin: 0 0 .6rem; padding: .5rem .9rem; font-size: 1rem;
+            border: 1px solid #94a3b8; border-radius: .75rem; cursor: pointer; }
+        .choice:has(input:checked) { background: #eff6ff; border-color: #2563eb; }
+        .choice input { width: 1.2rem; height: 1.2rem; margin: 0; accent-color: #2563eb; }
+        .inline { display: flex; gap: .5rem; }
+        .inline input { flex: 1; min-width: 0; }
+        .expired { font-weight: 700; color: #b91c1c; }
+        .left { font-weight: 700; color: #047857; }
+        .code { direction: ltr; unicode-bidi: isolate; }
+        .notice { margin: 0 0 1rem; padding: .7rem .9rem; border-radius: .75rem; font-size: .92rem; font-weight: 600; }
+        .warn { background: #fef3c7; color: #78350f; }
+        .bad { background: #fee2e2; color: #991b1b; }
+        .good { background: #d1fae5; color: #065f46; }
+        .empty { padding: 2rem 1rem; text-align: center; color: #475569; }
+        footer { text-align: center; font-size: .75rem; color: #64748b; }
+        [hidden] { display: none !important; }
+    </style>
+</head>
+<body>
+<header><div>
+    <h1>مسؤول التوظيف</h1>
+    <button type="button" id="logout" hidden>خروج</button>
+</div></header>
+
+<main>
+    <p id="test-banner" class="notice warn" hidden>نسخة تجريبية: بيانات وصور وهمية بس.</p>
+    <p id="offline-banner" class="notice bad" hidden>الشاشة لسه مش متوصلة بقاعدة البيانات.</p>
+    <p id="message" class="notice" role="status" hidden></p>
+
+    <form id="login" class="card">
+        <div class="field">
+            <label for="email">الإيميل</label>
+            <input id="email" type="email" dir="ltr" autocomplete="username" required>
+        </div>
+        <div class="field">
+            <label for="password">كلمة السر</label>
+            <input id="password" type="password" dir="ltr" autocomplete="current-password" required>
+        </div>
+        <button class="wide" id="login-button">دخول</button>
+    </form>
+
+    <section id="list" hidden>
+        <div class="tabs" role="tablist" id="tabs"></div>
+        <div id="rows"></div>
+    </section>
+    <section id="detail" hidden></section>
+    <footer>v1.1</footer>
+</main>
+<dialog id="viewer"><img alt="الصورة بالحجم الكامل"><button type="button" class="plain">إغلاق</button></dialog>
+
+<script src="supabase-config.js"></script>
+<script>
+    const $ = id => document.getElementById(id);
+    // كل النصوص بتتحط كنص (textContent) مش HTML، علشان اللي يكتبه أي حد في الفورم مايشتغلش ككود هنا
+    function el(tag, props = {}, ...children) {
+        const node = Object.assign(document.createElement(tag), props);
+        node.append(...children.filter(c => c != null));
+        return node;
+    }
+    const date = v => v ? new Intl.DateTimeFormat('ar-EG-u-ca-gregory-nu-latn', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+        .format(new Date(v + 'T00:00:00Z')) : '';
+    // الأيام الباقية على نهاية الإقامة أو من وقت ما انتهت، بتاريخ السعودية النهارده
+    const days = n => n === 1 ? 'يوم واحد' : n === 2 ? 'يومين' : n <= 10 ? n + ' أيام' : n + ' يوم';
+    function iqamaDays(end) {
+        if (!end) return null;
+        const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }).format(new Date());
+        const left = Math.round((Date.parse(end) - Date.parse(today)) / 86400000);
+        return el('span', { className: left < 0 ? 'expired' : 'left',
+            textContent: left > 0 ? 'باقي ' + days(left) : left < 0 ? 'منتهية من ' + days(-left) : 'بتنتهي النهارده' });
+    }
+    const time = v => new Intl.DateTimeFormat('ar-EG-u-ca-gregory-nu-latn', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(v));
+
+    function say(text, kind = 'bad') {
+        $('message').textContent = text;
+        $('message').className = 'notice ' + kind;
+        $('message').hidden = !text;
+        if (text) scrollTo(0, 0);
+    }
+
+    // ===== الدخول والاتصال =====
+    // الجلسة بتتحفظ في التبويب ده بس، وبتتمسح لما يتقفل
+    let session = JSON.parse(sessionStorage.getItem('recruitment-session') || 'null');
+    function setSession(s) {
+        session = s && { access_token: s.access_token, refresh_token: s.refresh_token };
+        if (session) sessionStorage.setItem('recruitment-session', JSON.stringify(session));
+        else sessionStorage.removeItem('recruitment-session');
+    }
+    async function signIn(grant, body) {
+        const res = await fetch(SUPABASE_URL + '/auth/v1/token?grant_type=' + grant, {
+            method: 'POST',
+            headers: { apikey: SUPABASE_PUBLISHABLE_KEY, 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        });
+        if (!res.ok) return res.status;
+        setSession(await res.json());
+        return 0;
+    }
+    // طلب واحد للتجديد حتى لو كذا طلب لقوا الجلسة منتهية في نفس اللحظة
+    let refreshing = null;
+    const refresh = () => refreshing ??= signIn('refresh_token', { refresh_token: session.refresh_token }).finally(() => refreshing = null);
+
+    async function api(path, options = {}, retry = true) {
+        const sentToken = session?.access_token;
+        let res;
+        try {
+            res = await fetch(SUPABASE_URL + path, { ...options,
+                headers: { apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: 'Bearer ' + sentToken, ...options.headers } });
+        } catch {
+            throw new Error('مفيش اتصال. تأكد من الإنترنت وحاول تاني.');
+        }
+        if (res.ok) return res;
+        const problem = await res.json().catch(() => ({}));
+        const expired = res.status === 401 || /jwt|"exp"/i.test(problem.message || '') && [400, 403].includes(res.status);
+        if (expired && problem.code !== '42501') {
+            if (retry && session && (session.access_token !== sentToken || await refresh() === 0)) return api(path, options, false);
+            setSession(null);
+            show('login');
+            throw new Error('الجلسة انتهت. ادخل تاني.');
+        }
+        // رسائل القاعدة العربية بتتعرض زي ما هي، وأي حاجة تانية رسالة عامة
+        throw new Error(/[\u0600-\u06ff]/.test(problem.message || '') ? problem.message : 'حصلت مشكلة في النظام (' + res.status + ').');
+    }
+    const select = async query => (await api('/rest/v1/' + query)).json();
+    async function call(name, args = {}) {
+        const res = await api('/rest/v1/rpc/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
+        const text = await res.text();
+        return text ? JSON.parse(text) : null;
+    }
+
+    // ===== البيانات =====
+    const TASKS = 6;
+    const TABS = [['new', 'جديدة'], ['tasks', 'تحت التجهيز'], ['done', 'خلصت'], ['rejected', 'مرفوضة']];
+    let tab = 'new', requests = [], housings = [], supervisors = [];
+    const doneCount = o => [o.start_signed, o.housing_id, o.bed_confirmed, o.safety_uniform, o.safety_shoes, o.supervisor_code].filter(Boolean).length;
+    const tabOf = r => r.status === 'accepted' ? (doneCount(r.tasks) === TASKS ? 'done' : 'tasks') : r.status;
+
+    async function load() {
+        // المشرفين الأول: بيرفض برسالة واضحة لو الحساب مش مسؤول توظيف
+        supervisors = await call('list_supervisors');
+        const [all, tasks, homes] = await Promise.all([
+            select('worker_requests?select=*&order=created_at.asc'),
+            select('worker_onboarding?select=*'),
+            select('housings?select=id,name&order=name.asc')
+        ]);
+        const byId = new Map(tasks.map(o => [o.request_id, o]));
+        requests = all.map(r => ({ ...r, tasks: byId.get(r.id) || {} }));
+        housings = homes;
+    }
+
+    function show(id) {
+        for (const s of ['login', 'list', 'detail']) $(s).hidden = s !== id;
+        $('logout').hidden = id === 'login';
+        clearPhotos();
+        if (id === 'login') { requests = []; $('rows').replaceChildren(); }
+        if (id !== 'detail') $('detail').replaceChildren();
+    }
+
+    // تنفيذ عملية: بيقفل الزرار لحد ما تخلص وبيعرض الخطأ
+    async function run(button, action) {
+        say('');
+        if (button) button.disabled = true;
+        try { await action(); } catch (e) { say(e.message); } finally { if (button) button.disabled = false; }
+    }
+
+    // ===== القائمة =====
+    function showList() {
+        show('list');
+        $('tabs').replaceChildren(...TABS.map(([id, name]) => {
+            const b = el('button', { type: 'button', textContent: `${name} (${requests.filter(r => tabOf(r) === id).length})`,
+                onclick: () => { tab = id; say(''); showList(); } });
+            b.setAttribute('role', 'tab');
+            b.setAttribute('aria-selected', String(tab === id));
+            return b;
+        }));
+        const rows = requests.filter(r => tabOf(r) === tab).map(r => el('button', { type: 'button', className: 'row', onclick: () => { say(''); showDetail(r.id); } },
+            el('span', {}, r.name, el('small', { textContent: `${r.nationality || ''} · وصل الطلب ${time(r.created_at)}` }),
+                r.iqama_end ? el('small', {}, 'الإقامة: ', iqamaDays(r.iqama_end)) : null),
+            r.status === 'accepted' ? el('span', { className: 'tag' }, el('span', { className: 'code', textContent: r.employee_code }), ` · ${doneCount(r.tasks)} من ${TASKS}`) : null));
+        $('rows').replaceChildren(...rows.length ? rows : [el('p', { className: 'empty', textContent: 'مفيش طلبات هنا.' })],
+            el('button', { type: 'button', className: 'plain wide', textContent: 'تحديث', onclick: e => run(e.target, async () => { await load(); showList(); }) }));
+    }
+
+    // ===== تفاصيل الطلب =====
+    let photoUrls = [];
+    function clearPhotos() {
+        photoUrls.forEach(URL.revokeObjectURL);
+        photoUrls = [];
+    }
+    function photo(title, file) {
+        const holder = el('div', {}, el('p', { textContent: 'جارٍ تحميل الصورة...' }));
+        if (!file) holder.textContent = 'مفيش صورة.';
+        else api('/storage/v1/object/authenticated/worker-documents/' + encodeURIComponent(file)).then(r => r.blob()).then(blob => {
+            if (!holder.isConnected) return;
+            const url = URL.createObjectURL(blob);
+            photoUrls.push(url);
+            holder.replaceChildren(el('button', { type: 'button', title: 'تكبير', onclick: () => { $('viewer').firstChild.src = url; $('viewer').showModal(); } },
+                el('img', { src: url, alt: title })));
+        }).catch(e => { holder.textContent = 'الصورة ماتحملتش. ' + e.message; });
+        return el('div', {}, el('span', { className: 'label', textContent: title }), holder);
+    }
+    $('viewer').querySelector('button').onclick = () => $('viewer').close();
+
+    function showDetail(id) {
+        const r = requests.find(x => x.id === id);
+        show('detail');
+        const facts = [['الاسم بالعربي', r.name], ['الاسم بالإنجليزي', r.name_en], ['الجنسية', r.nationality], ['رقم الجوال', r.phone, true],
+            ['رقم الإقامة', r.iqama_no, true], ['نهاية الإقامة', date(r.iqama_end), false, iqamaDays(r.iqama_end)], ['مهنة الإقامة', r.iqama_profession],
+            ['نهاية الجواز', date(r.passport_end)], ['موعد الوصول', date(r.arrival_date)], ['سواق؟', r.is_driver], ['رخصة؟', r.has_license],
+            ['مقاس زي السلامة', r.uniform_size], ['مقاس الحذاء', r.shoe_size]];
+        $('detail').replaceChildren(...[
+            el('button', { type: 'button', className: 'plain', textContent: 'رجوع للقائمة', onclick: () => { say(''); showList(); } }),
+            el('p', {}),
+            el('div', { className: 'card row' }, el('h2', { textContent: r.name }),
+                r.employee_code ? el('span', { className: 'tag code', textContent: r.employee_code }) : null),
+            r.status === 'accepted' ? tasksCard(r) : null,
+            r.status === 'rejected' ? el('p', { className: 'notice bad', textContent: 'مرفوض. ' + (r.reject_reason ? 'السبب: ' + r.reject_reason : 'من غير سبب مكتوب.') }) : null,
+            el('div', { className: 'card' }, el('h3', { textContent: 'البيانات' }),
+                el('dl', {}, ...facts.map(([k, v, ltr, more]) => el('div', {}, el('dt', { textContent: k }), el('dd', {}, el('span', { className: ltr ? 'code' : '', textContent: v || '—' }), more && el('div', {}, more)))))),
+            el('div', { className: 'card' }, el('h3', { textContent: 'الصور' }),
+                el('div', { className: 'photos' }, photo('الإقامة', r.iqama_photo), photo('الجواز', r.passport_photo))),
+            ...(r.status === 'new' ? decisionCards(r) : [])
+        ].filter(Boolean));
+        scrollTo(0, 0);
+    }
+
+    function decisionCards(r) {
+        let sponsorship = 'O'; // الموظف الجديد بييجي تلقائي على كفالة خارجية
+        const approve = el('button', { type: 'button', className: 'wide', textContent: 'قبول وإصدار رقم وظيفي', onclick: () => run(approve, async () => {
+            const code = await call('approve_worker_request', { p_id: r.id, p_sponsorship: sponsorship });
+            await load();
+            showDetail(r.id);
+            say(`تم القبول. الرقم الوظيفي: \u2066${code}\u2069`, 'good');
+        }) });
+        const option = (value, text) => el('label', { className: 'choice' },
+            el('input', { type: 'radio', name: 'sponsorship', value, checked: value === sponsorship, onchange: () => { sponsorship = value; } }), text);
+        const reason = el('input', { id: 'reason', maxLength: 500 });
+        const reject = el('button', { type: 'button', className: 'danger wide', textContent: 'رفض الطلب', onclick: () => run(reject, async () => {
+            await call('reject_worker_request', { p_id: r.id, p_reason: reason.value });
+            await load();
+            tab = 'new';
+            showList();
+            say('الطلب اترفض.', 'good');
+        }) });
+        return [
+            el('div', { className: 'card' }, el('h3', { textContent: 'القبول' }), el('span', { className: 'label', textContent: 'نوع الكفالة' }),
+                option('O', 'كفالة خارجية (O)'), option('A', 'على الكفالة (A)'), approve),
+            el('div', { className: 'card' }, el('h3', { textContent: 'الرفض' }),
+                el('div', { className: 'field' }, el('label', { htmlFor: 'reason', textContent: 'سبب الرفض (اختياري)' }), reason), reject)
+        ];
+    }
+
+    // ===== قائمة المهام =====
+    function tasksCard(r) {
+        const o = r.tasks;
+        const check = (text, checked) => {
+            const input = el('input', { type: 'checkbox', checked: !!checked });
+            return [input, el('label', { className: 'choice' }, input, text)];
+        };
+        const [signed, signedRow] = check('توقيع مباشرة العمل', o.start_signed);
+        const [bed, bedRow] = check('تأكيد وجود سرير', o.bed_confirmed);
+        const [uniform, uniformRow] = check(`استلام زي السلامة (مقاس ${r.uniform_size || '—'})`, o.safety_uniform);
+        const [shoes, shoesRow] = check(`استلام حذاء السلامة (مقاس ${r.shoe_size || '—'})`, o.safety_shoes);
+
+        const housing = el('select', { id: 'housing' });
+        const fillHousing = value => {
+            housing.replaceChildren(new Option('اختار السكن', ''), ...housings.map(h => new Option(h.name, h.id)));
+            housing.value = value ?? '';
+            bed.disabled = !housing.value;
+        };
+        fillHousing(o.housing_id);
+        // السرير بيتأكد لسكن معين، فلو السكن اتغير لازم يتأكد من جديد
+        housing.onchange = () => { bed.checked = false; bed.disabled = !housing.value; };
+
+        const newName = el('input', { id: 'new-housing', maxLength: 100, placeholder: 'اسم سكن جديد' });
+        newName.setAttribute('aria-label', 'اسم سكن جديد');
+        const add = el('button', { type: 'button', className: 'plain', textContent: 'إضافة سكن', onclick: () => run(add, async () => {
+            const id = await call('add_housing', { p_name: newName.value });
+            housings = await select('housings?select=id,name&order=name.asc');
+            fillHousing(id);
+            housing.onchange();
+            newName.value = '';
+        }) });
+
+        const supervisor = el('select', { id: 'supervisor' }, new Option('اختار المشرف', ''), ...supervisors.map(s => new Option(s.name, s.code)));
+        supervisor.value = o.supervisor_code ?? '';
+
+        const save = el('button', { type: 'button', className: 'wide', textContent: 'حفظ المهام', onclick: () => run(save, async () => {
+            await call('save_worker_onboarding', { p_id: r.id, p_start_signed: signed.checked, p_housing_id: housing.value ? Number(housing.value) : null,
+                p_bed_confirmed: bed.checked, p_safety_uniform: uniform.checked, p_safety_shoes: shoes.checked, p_supervisor_code: supervisor.value || null });
+            await load();
+            showDetail(r.id);
+            const n = doneCount(requests.find(x => x.id === r.id).tasks);
+            say(n === TASKS ? 'اتحفظ. كل المهام خلصت.' : `اتحفظ. ${n} من ${TASKS} مهام خلصت.`, 'good');
+        }) });
+        return el('div', { className: 'card' }, el('h3', { textContent: `قائمة المهام (${doneCount(o)} من ${TASKS})` }),
+            signedRow,
+            el('div', { className: 'field' }, el('label', { htmlFor: 'housing', textContent: 'السكن' }), housing),
+            el('div', { className: 'field inline' }, newName, add),
+            bedRow, uniformRow, shoesRow,
+            el('div', { className: 'field' }, el('label', { htmlFor: 'supervisor', textContent: 'المشرف' }), supervisor),
+            save);
+    }
+
+    // ===== البداية =====
+    $('test-banner').hidden = !TEST_MODE;
+    $('offline-banner').hidden = connected;
+    $('login-button').disabled = !connected;
+    $('login').addEventListener('submit', e => {
+        e.preventDefault();
+        run($('login-button'), async () => {
+            let status;
+            try {
+                status = await signIn('password', { email: $('email').value.trim(), password: $('password').value });
+            } catch {
+                throw new Error('مفيش اتصال. تأكد من الإنترنت وحاول تاني.');
+            }
+            if (status) throw new Error(status === 400 ? 'الإيميل أو كلمة السر غلط.' : 'الدخول مش شغال دلوقتي (' + status + ').');
+            $('password').value = '';
+            await open();
+        });
+    });
+    async function open() {
+        try {
+            await load();
+        } catch (e) {
+            setSession(null);
+            show('login');
+            throw e;
+        }
+        showList();
+    }
+    $('logout').onclick = () => {
+        api('/auth/v1/logout', { method: 'POST' }, false).catch(() => {});
+        setSession(null);
+        tab = 'new';
+        say('');
+        show('login');
+    };
+    if (connected && session) run(null, open);
+</script>
+</body>
+</html>
