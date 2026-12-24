@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<!-- فورم الموظفين الجدد | الإصدار v1.0 | 2026-12-24 -->
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <!-- الصفحة بتجمع بيانات شخصية: مفيش أي سكريبت خارجي، والاتصال مسموح بـ Supabase بس -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://*.supabase.co; base-uri 'none'; form-action 'none'">
+    <title>بيانات موظف جديد</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: 'Cairo', Tahoma, sans-serif; background: #f1f5f9; color: #0f172a; line-height: 1.6; }
+        header { background: linear-gradient(to left, #1d4ed8, #2563eb); color: #fff; padding: 1.1rem 1rem; }
+        header > div, main { max-width: 480px; margin: 0 auto; }
+        h1 { margin: 0; font-size: 1.25rem; font-weight: 800; }
+        header p { margin: .15rem 0 0; font-size: .875rem; color: #dbeafe; }
+        main { padding: 1rem 1rem 2.5rem; }
+        fieldset { margin: 0 0 1rem; padding: 1rem; border: 1px solid #e2e8f0; border-radius: 1rem; background: #fff; min-width: 0; }
+        legend { float: right; width: 100%; padding: 0; margin-bottom: .6rem; font-weight: 800; color: #1d4ed8; }
+        legend + * { clear: both; }
+        .field { margin-bottom: 1rem; }
+        .field:last-child { margin-bottom: 0; }
+        label, .label { display: block; margin-bottom: .3rem; font-size: .9rem; font-weight: 700; }
+        .opt { font-weight: 400; color: #64748b; }
+        input:not([type=radio]), select, textarea {
+            width: 100%; min-height: 48px; padding: .6rem .8rem; font: inherit; font-size: 1rem; color: inherit;
+            background: #fff; border: 1px solid #94a3b8; border-radius: .75rem; -webkit-appearance: none; appearance: none; }
+        select { -webkit-appearance: auto; appearance: auto; }
+        .ltr { direction: ltr; text-align: right; }
+        :focus-visible { outline: 3px solid #93c5fd; outline-offset: 1px; }
+        [aria-invalid=true] { border-color: #dc2626 !important; }
+        .error { margin: .25rem 0 0; font-size: .85rem; font-weight: 600; color: #b91c1c; }
+        .hint { margin: .25rem 0 0; font-size: .85rem; color: #475569; }
+        .error:empty, .hint:empty { display: none; }
+        .choices { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+        .choices label { display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 48px; margin: 0;
+            font-size: 1rem; border: 1px solid #94a3b8; border-radius: .75rem; cursor: pointer; }
+        .choices input { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: #2563eb; }
+        .choices label:has(input:checked) { background: #eff6ff; border-color: #2563eb; }
+        button { width: 100%; min-height: 52px; font: inherit; font-size: 1.05rem; font-weight: 800; color: #fff; background: #2563eb;
+            border: 0; border-radius: .9rem; cursor: pointer; }
+        button:disabled { background: #64748b; cursor: default; }
+        .notice { margin: 0 0 1rem; padding: .7rem .9rem; border-radius: .75rem; font-size: .9rem; font-weight: 600; }
+        .warn { background: #fef3c7; color: #78350f; }
+        .bad { background: #fee2e2; color: #991b1b; }
+        #done { text-align: center; padding: 3rem 1rem; background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; }
+        #done h2 { margin: 0 0 .4rem; color: #047857; }
+        #done p { margin: 0; }
+        footer { margin-top: 1rem; text-align: center; font-size: .75rem; color: #64748b; }
+        [hidden] { display: none !important; }
+    </style>
+</head>
+<body>
+<header><div>
+    <h1>بيانات موظف جديد</h1>
+    <p>املأ البيانات كما هي مكتوبة في الإقامة، ثم اضغط إرسال.</p>
+</div></header>
+
+<main>
+    <p id="test-banner" class="notice warn" hidden>نسخة تجريبية: اكتب بيانات وهمية فقط، ولا تكتب بيانات حقيقية.</p>
+    <p id="offline-banner" class="notice bad" hidden>النموذج غير متصل بقاعدة البيانات بعد، والإرسال متوقف.</p>
+
+    <form id="form" novalidate>
+        <fieldset>
+            <legend>البيانات الشخصية</legend>
+            <div class="field">
+                <label for="name">الاسم الكامل</label>
+                <input id="name" name="name" maxlength="120" autocomplete="name" required>
+            </div>
+            <div class="field">
+                <label for="nationality">الجنسية</label>
+                <input id="nationality" name="nationality" maxlength="60" required>
+            </div>
+            <div class="field">
+                <label for="phone">رقم الجوال</label>
+                <input id="phone" name="phone" class="ltr" type="tel" maxlength="25" autocomplete="tel" placeholder="05xxxxxxxx" required>
+            </div>
+            <div class="field">
+                <label for="email">الإيميل <span class="opt">(اختياري)</span></label>
+                <input id="email" name="email" class="ltr" type="email" maxlength="150" autocomplete="email">
+            </div>
+            <div class="field">
+                <label for="housing_location">موقع السكن</label>
+                <input id="housing_location" name="housing_location" maxlength="150" required>
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend>الإقامة</legend>
+            <div class="field">
+                <label for="iqama_no">رقم الإقامة</label>
+                <input id="iqama_no" name="iqama_no" class="ltr" inputmode="numeric" maxlength="20" autocomplete="off" required>
+            </div>
+            <div class="field">
+                <label for="iqama_end">تاريخ انتهاء الإقامة (ميلادي)</label>
+                <input id="iqama_end" name="iqama_end" type="date" min="2000-01-01" max="2100-12-31" required>
+                <p class="hint" id="iqama_end-hint" aria-live="polite"></p>
+            </div>
+            <div class="field">
+                <label for="iqama_profession">المهنة المكتوبة في الإقامة</label>
+                <input id="iqama_profession" name="iqama_profession" maxlength="100" required>
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend>العمل</legend>
+            <div class="field" role="radiogroup" aria-labelledby="is_driver-label" id="is_driver">
+                <span class="label" id="is_driver-label">هل تعمل سائقاً (سواق)؟</span>
+                <div class="choices">
+                    <label><input type="radio" name="is_driver" value="نعم" required> نعم</label>
+                    <label><input type="radio" name="is_driver" value="لا"> لا</label>
+                </div>
+            </div>
+            <div class="field" role="radiogroup" aria-labelledby="has_license-label" id="has_license">
+                <span class="label" id="has_license-label">هل معك رخصة قيادة؟</span>
+                <div class="choices">
+                    <label><input type="radio" name="has_license" value="نعم" required> نعم</label>
+                    <label><input type="radio" name="has_license" value="لا"> لا</label>
+                </div>
+            </div>
+            <div class="field">
+                <label for="qualification">التأهيل <span class="opt">(اختياري)</span></label>
+                <textarea id="qualification" name="qualification" rows="2" maxlength="500"></textarea>
+            </div>
+            <div class="field">
+                <label for="shoe_size">مقاس الحذاء</label>
+                <input id="shoe_size" name="shoe_size" class="ltr" inputmode="numeric" maxlength="4" placeholder="42" required>
+            </div>
+            <div class="field">
+                <label for="uniform_size">مقاس الزي</label>
+                <select id="uniform_size" name="uniform_size" required>
+                    <option value="">اختر المقاس</option>
+                    <option>S</option><option>M</option><option>L</option><option>XL</option>
+                    <option>2XL</option><option>3XL</option><option>4XL</option><option>5XL</option>
+                </select>
+            </div>
+        </fieldset>
+
+        <p id="send-error" class="notice bad" role="alert" hidden></p>
+        <button id="submit" type="submit">إرسال</button>
+    </form>
+
+    <section id="done" tabindex="-1" hidden>
+        <h2>تم إرسال بياناتك</h2>
+        <p>ستراجعها الإدارة. يمكنك إغلاق الصفحة.</p>
+    </section>
+    <footer>v1.0</footer>
+</main>
+
+<script>
+    // ===== الإعدادات =====
+    // المفتاح هنا هو المفتاح العام (sb_publishable_...) المخصص للصفحات العامة.
+    // ممنوع نهائياً وضع المفتاح السري (sb_secret_... أو service_role) في الملف ده.
+    const SUPABASE_URL = '';
+    const SUPABASE_PUBLISHABLE_KEY = '';
+    const TEST_MODE = true; // true = يظهر تنبيه "بيانات وهمية فقط"
+
+    const $ = id => document.getElementById(id);
+    const form = $('form');
+    const FIELDS = ['name', 'nationality', 'phone', 'email', 'housing_location', 'iqama_no', 'iqama_end',
+        'iqama_profession', 'is_driver', 'has_license', 'qualification', 'shoe_size', 'uniform_size'];
+
+    const connected = /^https:\/\/[a-z0-9]+\.supabase\.co$/.test(SUPABASE_URL)
+        && SUPABASE_PUBLISHABLE_KEY.startsWith('sb_publishable_');
+    $('test-banner').hidden = !TEST_MODE;
+    $('offline-banner').hidden = connected;
+    $('submit').disabled = !connected;
+
+    // رقم ثابت للطلب: لو النت قطع والموظف أعاد الإرسال، الطلب مايتسجلش مرتين
+    const requestId = '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c =>
+        (+c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> +c / 4).toString(16));
+
+    // تحويل الأرقام العربية والفارسية (٠-٩ / ۰-۹) لأرقام إنجليزية
+    const latinDigits = s => s.replace(/[٠-٩۰-۹]/g, d => d.charCodeAt(0) & 15);
+
+    // خانة التاريخ دايماً بتحفظ ميلادي 2027-05-31، والسطر ده بيعرض الشهر بالاسم للتأكد
+    $('iqama_end').addEventListener('input', () => {
+        const v = $('iqama_end').value;
+        $('iqama_end-hint').textContent = v ? new Intl.DateTimeFormat('ar-EG-u-ca-gregory-nu-latn',
+            { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(v + 'T00:00:00Z')) : '';
+    });
+
+    function readForm() {
+        const raw = new FormData(form);
+        const data = {};
+        for (const f of FIELDS) data[f] = (raw.get(f) || '').trim() || null;
+        for (const f of ['iqama_no', 'phone', 'shoe_size']) {
+            if (data[f]) data[f] = latinDigits(data[f]).replace(/[\s\-()\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '');
+        }
+        return data;
+    }
+
+    function findErrors(d) {
+        const errors = {};
+        for (const f of FIELDS) {
+            if (!d[f] && !['email', 'qualification'].includes(f)) {
+                errors[f] = ['is_driver', 'has_license', 'uniform_size'].includes(f) ? 'اختر الإجابة.' : f === 'iqama_end' ? 'اختر التاريخ.' : 'هذه الخانة مطلوبة.';
+            }
+        }
+        if (d.name && d.name.length < 3) errors.name = 'اكتب الاسم الكامل.';
+        if (d.iqama_no && !/^\d{10}$/.test(d.iqama_no)) errors.iqama_no = 'رقم الإقامة 10 أرقام.';
+        if (d.phone && !/^\+?\d{9,15}$/.test(d.phone)) errors.phone = 'رقم الجوال غير صحيح.';
+        if (d.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) errors.email = 'الإيميل غير صحيح.';
+        if (d.iqama_end && (d.iqama_end < '2000-01-01' || d.iqama_end > '2100-12-31')) errors.iqama_end = 'راجع السنة، التاريخ ميلادي.';
+        if (d.shoe_size && !/^\d{2}([.]5)?$/.test(d.shoe_size)) errors.shoe_size = 'اكتب المقاس بالأرقام، مثل 42.';
+        return errors;
+    }
+
+    // رسالة الخطأ تحت كل خانة
+    for (const f of FIELDS) {
+        const p = document.createElement('p');
+        p.className = 'error';
+        p.id = f + '-error';
+        $(f).closest('.field').append(p);
+        $(f).setAttribute('aria-describedby', p.id + (f === 'iqama_end' ? ' iqama_end-hint' : ''));
+    }
+    function showErrors(errors) {
+        for (const f of FIELDS) {
+            $(f + '-error').textContent = errors[f] || '';
+            $(f).setAttribute('aria-invalid', String(!!errors[f]));
+        }
+        const first = FIELDS.find(f => errors[f]);
+        if (first) ($(first).matches('.field') ? $(first).querySelector('input') : $(first)).focus();
+        return !first;
+    }
+
+    form.addEventListener('submit', async e => {
+        e.preventDefault();
+        if (!connected || $('submit').disabled) return;
+        const data = readForm();
+        $('send-error').hidden = true;
+        if (!showErrors(findErrors(data))) return;
+
+        $('submit').disabled = true;
+        $('submit').textContent = 'جارٍ الإرسال...';
+        let message = '';
+        try {
+            const res = await fetch(SUPABASE_URL + '/rest/v1/worker_requests', {
+                method: 'POST',
+                headers: { apikey: SUPABASE_PUBLISHABLE_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+                body: JSON.stringify({ id: requestId, ...data }),
+                signal: AbortSignal.timeout ? AbortSignal.timeout(30000) : undefined
+            });
+            // 409 = نفس الطلب وصل فعلاً في المحاولة السابقة
+            if (!res.ok && res.status !== 409) {
+                message = res.status === 400 ? 'لم يتم الإرسال. راجع البيانات وحاول مرة أخرى.'
+                                             : 'لم يتم الإرسال بسبب مشكلة في النظام. أبلغ الإدارة.';
+            }
+        } catch {
+            message = 'لم يتم الإرسال. تأكد من الإنترنت واضغط إرسال مرة أخرى، بياناتك ما زالت مكتوبة.';
+        }
+        $('submit').disabled = false;
+        $('submit').textContent = 'إرسال';
+        if (message) {
+            $('send-error').textContent = message;
+            $('send-error').hidden = false;
+            return;
+        }
+        form.reset();
+        form.hidden = true;
+        $('done').hidden = false;
+        $('done').focus();
+        scrollTo(0, 0);
+    });
+</script>
+</body>
+</html>
