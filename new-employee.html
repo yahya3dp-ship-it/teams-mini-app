@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- فورم الموظفين الجدد | الإصدار v1.5 | 2026-12-24 -->
+<!-- فورم الموظفين الجدد | الإصدار v1.6 | 2026-12-24 -->
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
@@ -7,10 +7,11 @@
     <meta name="robots" content="noindex">
     <!-- الصفحة بتجمع بيانات شخصية: مفيش أي سكريبت خارجي، والاتصال مسموح بـ Supabase بس -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob:; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://*.supabase.co; base-uri 'none'; form-action 'none'">
-    <title>New employee | نیا ملازم</title>
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Noto+Sans+Arabic:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <title>New employee | نیا ملازم | নতুন কর্মী</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Noto+Sans+Arabic:wght@400;600;700;800&family=Noto+Sans+Bengali:wght@400;600;700;800&display=swap" rel="stylesheet">
     <style>
         * { box-sizing: border-box; }
+        :lang(bn) { font-family: 'Noto Sans Bengali', 'Cairo', sans-serif; }
         :lang(ur) { font-family: 'Noto Sans Arabic', Tahoma, sans-serif; }
         body { margin: 0; font-family: 'Cairo', 'Noto Sans Arabic', Tahoma, sans-serif; background: #f1f5f9; color: #0f172a; line-height: 1.6; }
         header { background: linear-gradient(to left, #1d4ed8, #2563eb); color: #fff; padding: 1.1rem 1rem; }
@@ -77,7 +78,7 @@
 
 <main>
     <section id="languages">
-        <h2><span lang="en" dir="ltr">Choose your language</span><br><span lang="ur" dir="rtl">اپنی زبان منتخب کریں</span></h2>
+        <h2><span lang="en" dir="ltr">Choose your language</span><br><span lang="ur" dir="rtl">اپنی زبان منتخب کریں</span><br><span lang="bn" dir="ltr">আপনার ভাষা বেছে নিন</span></h2>
         <div id="language-buttons"></div>
     </section>
 
@@ -209,7 +210,7 @@
         <p data-t="done_more"></p>
     </section>
     </div>
-    <footer>v1.5</footer>
+    <footer>v1.6</footer>
 </main>
 
 <script src="supabase-config.js"></script>
@@ -217,7 +218,7 @@
     // ===== اللغات =====
     // اللغة بتغير الكلام الظاهر بس. اللي بيتسجل في القاعدة ثابت (نعم / لا، والجنسية بالعربي) في كل اللغات.
     // العربي مترجم وجاهز: لإضافته كاختيار زود 'ar' هنا.
-    const LANGUAGES = ['en', 'ur'];
+    const LANGUAGES = ['en', 'ur', 'bn'];
     const TEXT = {
         en: {
             _name: 'English', _dir: 'ltr', _locale: 'en-GB',
@@ -273,6 +274,33 @@
             e_data: 'معلومات نہیں بھیجی گئیں۔ اپنی معلومات چیک کریں اور دوبارہ کوشش کریں۔', e_system: 'سسٹم کے مسئلے کی وجہ سے معلومات نہیں بھیجی گئیں۔ دفتر کو بتائیں۔',
             e_network: 'معلومات نہیں بھیجی گئیں۔ انٹرنیٹ چیک کریں اور دوبارہ بھیجیں دبائیں۔ آپ کی معلومات محفوظ ہیں۔'
         },
+        bn: {
+            _name: 'বাংলা', _dir: 'ltr', _locale: 'bn-BD',
+            title: 'নতুন কর্মীর তথ্য', intro: 'আপনার ইকামা ও পাসপোর্ট হাতের কাছে রাখুন। সেখানে যেভাবে লেখা আছে ঠিক সেভাবেই তথ্য লিখুন।',
+            change_language: 'ভাষা',
+            test: 'পরীক্ষামূলক সংস্করণ: শুধু নকল তথ্য ও ছবি ব্যবহার করুন। কোনো আসল কাগজপত্র আপলোড করবেন না।',
+            offline: 'এই ফর্মটি এখনো সংযুক্ত নয়। পাঠানো বন্ধ আছে।',
+            personal: 'ব্যক্তিগত তথ্য', iqama: 'ইকামা', passport: 'পাসপোর্ট', work: 'কাজ',
+            name: 'আরবিতে নাম (ইকামায় যেমন আছে)', name_en: 'ইংরেজিতে নাম (ইকামায় যেমন আছে)',
+            nationality: 'জাতীয়তা', phone: 'মোবাইল নম্বর',
+            email: 'ইমেইল (ঐচ্ছিক)', qualification: 'শিক্ষাগত যোগ্যতা',
+            q_none: 'নেই', qualification_photo: 'শিক্ষাগত সনদের ছবি', qualification_photo_pick: 'সনদের ছবি তুলুন বা বেছে নিন',
+            iqama_photo: 'ইকামার ছবি (আবশির থেকে)', iqama_photo_pick: 'আবশির থেকে ইকামার ছবি বেছে নিন',
+            iqama_no: 'ইকামা নম্বর', iqama_end: 'ইকামার মেয়াদ শেষের তারিখ (ইংরেজি)', iqama_profession: 'ইকামায় লেখা পেশা',
+            passport_photo: 'পাসপোর্টের ছবি', passport_photo_pick: 'পাসপোর্টের ছবি তুলুন বা বেছে নিন',
+            passport_end: 'পাসপোর্টের মেয়াদ শেষের তারিখ', arrival_date: 'পৌঁছানোর তারিখ',
+            is_driver: 'আপনি কি গাড়ি চালাতে জানেন?', has_license: 'আপনার কি ড্রাইভিং লাইসেন্স আছে?', yes: 'হ্যাঁ', no: 'না',
+            shoe_size: 'জুতার সাইজ', uniform_size: 'সুরক্ষা পোশাকের সাইজ', choose: 'বেছে নিন', send: 'পাঠান', sending: 'পাঠানো হচ্ছে...',
+            done: 'আপনার তথ্য পাঠানো হয়েছে', done_more: 'অফিস তথ্যগুলো যাচাই করবে। আপনি এই পেজটি বন্ধ করতে পারেন।',
+            preparing: 'ছবি প্রস্তুত হচ্ছে...', photo_check: 'লেখা পরিষ্কার দেখা যাচ্ছে কিনা দেখে নিন। ছবি বদলাতে ঘরটিতে আবার চাপুন।',
+            e_required: 'এই ঘরটি পূরণ করা আবশ্যক।', e_choose: 'একটি উত্তর বেছে নিন।', e_date: 'তারিখ বেছে নিন।', e_photo: 'ছবি দেওয়া আবশ্যক।',
+            e_small: 'ছবিটি খুব ছোট, লেখা পড়া যায় না। বড় ছবি বেছে নিন।', e_open: 'ছবিটি খোলা যায়নি। নতুন ছবি তুলুন।',
+            e_name: 'নামটি আরবি অক্ষরে লিখুন।', e_name_en: 'নামটি ইংরেজি অক্ষরে লিখুন।',
+            e_iqama: 'ইকামা নম্বর 10 সংখ্যার হয়।', e_phone: 'মোবাইল নম্বরটি সঠিক নয়।', e_email: 'ইমেইলটি সঠিক নয়।',
+            e_year: 'সাল দেখে নিন। ইংরেজি তারিখ ব্যবহার করুন।', e_shoe: 'সাইজ সংখ্যায় লিখুন, যেমন 42।',
+            e_data: 'পাঠানো হয়নি। আপনার তথ্য দেখে আবার চেষ্টা করুন।', e_system: 'সিস্টেমের সমস্যার কারণে পাঠানো হয়নি। অফিসকে জানান।',
+            e_network: 'পাঠানো হয়নি। ইন্টারনেট দেখে আবার পাঠান চাপুন। আপনার তথ্য এখনো এখানে আছে।'
+        },
         ar: {
             _name: 'العربية', _dir: 'rtl', _locale: 'ar-EG',
             title: 'بيانات موظف جديد', intro: 'جهّز الإقامة والجواز، واكتب البيانات كما هي مكتوبة فيهما.',
@@ -301,14 +329,14 @@
             e_network: 'لم يتم الإرسال. تأكد من الإنترنت واضغط إرسال مرة أخرى، بياناتك ما زالت مكتوبة.'
         }
     };
-    // [القيمة المسجلة، إنجليزي، أوردو]
+    // [القيمة المسجلة، إنجليزي، أوردو، بنغالي]
     const NATIONALITIES = [
-        ['باكستاني', 'Pakistani', 'پاکستانی'], ['هندي', 'Indian', 'بھارتی'], ['بنغلاديشي', 'Bangladeshi', 'بنگلہ دیشی'],
-        ['نيبالي', 'Nepali', 'نیپالی'], ['سريلانكي', 'Sri Lankan', 'سری لنکن'], ['أفغاني', 'Afghan', 'افغان'],
-        ['فلبيني', 'Filipino', 'فلپائنی'], ['إندونيسي', 'Indonesian', 'انڈونیشیائی'], ['مصري', 'Egyptian', 'مصری'],
-        ['سوداني', 'Sudanese', 'سوڈانی'], ['يمني', 'Yemeni', 'یمنی'], ['سوري', 'Syrian', 'شامی'], ['أردني', 'Jordanian', 'اردنی'],
-        ['إثيوبي', 'Ethiopian', 'ایتھوپیائی'], ['إريتري', 'Eritrean', 'اریٹیرین'], ['كيني', 'Kenyan', 'کینیائی'], ['أوغندي', 'Ugandan', 'یوگنڈائی'],
-        ['أخرى', 'Other', 'دیگر']
+        ['باكستاني', 'Pakistani', 'پاکستانی', 'পাকিস্তানি'], ['هندي', 'Indian', 'بھارتی', 'ভারতীয়'], ['بنغلاديشي', 'Bangladeshi', 'بنگلہ دیشی', 'বাংলাদেশি'],
+        ['نيبالي', 'Nepali', 'نیپالی', 'নেপালি'], ['سريلانكي', 'Sri Lankan', 'سری لنکن', 'শ্রীলঙ্কান'], ['أفغاني', 'Afghan', 'افغان', 'আফগান'],
+        ['فلبيني', 'Filipino', 'فلپائنی', 'ফিলিপিনো'], ['إندونيسي', 'Indonesian', 'انڈونیشیائی', 'ইন্দোনেশীয়'], ['مصري', 'Egyptian', 'مصری', 'মিশরীয়'],
+        ['سوداني', 'Sudanese', 'سوڈانی', 'সুদানি'], ['يمني', 'Yemeni', 'یمنی', 'ইয়েমেনি'], ['سوري', 'Syrian', 'شامی', 'সিরীয়'], ['أردني', 'Jordanian', 'اردنی', 'জর্ডানি'],
+        ['إثيوبي', 'Ethiopian', 'ایتھوپیائی', 'ইথিওপীয়'], ['إريتري', 'Eritrean', 'اریٹیرین', 'ইরিত্রীয়'], ['كيني', 'Kenyan', 'کینیائی', 'কেনীয়'], ['أوغندي', 'Ugandan', 'یوگنڈائی', 'উগান্ডান'],
+        ['أخرى', 'Other', 'دیگر', 'অন্যান্য']
     ];
     let lang = 'en';
     const t = key => TEXT[lang][key];
@@ -335,7 +363,7 @@
         for (const el of document.querySelectorAll('[data-t]')) el.textContent = t(el.dataset.t);
         const chosen = $('nationality').value;
         $('nationality').replaceChildren(new Option(t('choose'), ''),
-            ...NATIONALITIES.map(n => new Option(n[code === 'ar' ? 0 : code === 'en' ? 1 : 2], n[0])));
+            ...NATIONALITIES.map(n => new Option(n[['ar', 'en', 'ur', 'bn'].indexOf(code)], n[0])));
         $('nationality').value = chosen;
         for (const f of FIELDS) setError(f, '');
         for (const f of DATES) showDate(f);
@@ -366,8 +394,8 @@
     // رقم ثابت للطلب: لو النت قطع والموظف أعاد الإرسال، الطلب مايتسجلش مرتين
     const requestId = newId();
 
-    // تحويل الأرقام العربية والفارسية (٠-٩ / ۰-۹) لأرقام إنجليزية
-    const latinDigits = s => s.replace(/[٠-٩۰-۹]/g, d => d.charCodeAt(0) & 15);
+    // تحويل الأرقام العربية والفارسية والبنغالية (٠-٩ / ۰-۹ / ০-৯) لأرقام إنجليزية
+    const latinDigits = s => s.replace(/[٠-٩۰-۹]/g, d => d.charCodeAt(0) & 15).replace(/[০-৯]/g, d => d.charCodeAt(0) - 0x9e6);
 
     // خانة التاريخ دايماً بتحفظ ميلادي 2027-05-31، والسطر ده بيعرض الشهر بالاسم للتأكد
     function showDate(f) {
