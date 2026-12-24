@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- فورم الموظفين الجدد | الإصدار v1.4 | 2026-12-24 -->
+<!-- فورم الموظفين الجدد | الإصدار v1.5 | 2026-12-24 -->
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
@@ -112,11 +112,16 @@
                 <label for="qualification" data-t="qualification"></label>
                 <select id="qualification" name="qualification" required>
                     <option value="" data-t="choose"></option>
-                    <option value="بكالوريوس" data-t="q_bachelor"></option>
-                    <option value="دبلوما" data-t="q_diploma"></option>
-                    <option value="ثانوية" data-t="q_secondary"></option>
+                    <option>Matric</option><option>FA</option><option>FSC</option><option>I Com</option><option>B Com</option><option>DAE</option><option>BS</option>
                     <option value="لا يوجد" data-t="q_none"></option>
                 </select>
+            </div>
+            <div class="field" id="qualification_photo-field" hidden>
+                <span class="label" id="qualification_photo-label" data-t="qualification_photo"></span>
+                <label class="photo" for="qualification_photo" data-t="qualification_photo_pick"></label>
+                <input id="qualification_photo" type="file" accept="image/*" aria-labelledby="qualification_photo-label">
+                <img class="preview" id="qualification_photo-preview" alt="" hidden>
+                <p class="hint" id="qualification_photo-hint" aria-live="polite"></p>
             </div>
         </fieldset>
 
@@ -204,7 +209,7 @@
         <p data-t="done_more"></p>
     </section>
     </div>
-    <footer>v1.4</footer>
+    <footer>v1.5</footer>
 </main>
 
 <script src="supabase-config.js"></script>
@@ -224,12 +229,12 @@
             name: 'Name in Arabic (as on the iqama)', name_en: 'Name in English (as on the iqama)',
             nationality: 'Nationality', phone: 'Mobile number',
             email: 'Email (optional)', qualification: 'Qualification',
-            q_bachelor: 'Bachelor\'s degree', q_diploma: 'Diploma', q_secondary: 'Secondary school', q_none: 'None',
+            q_none: 'None', qualification_photo: 'Photo of the qualification certificate', qualification_photo_pick: 'Take or choose a photo of the certificate',
             iqama_photo: 'Photo of the iqama (from Absher)', iqama_photo_pick: 'Choose the iqama photo from Absher',
             iqama_no: 'Iqama number', iqama_end: 'Iqama expiry date (Gregorian)', iqama_profession: 'Profession written on the iqama',
             passport_photo: 'Photo of the passport', passport_photo_pick: 'Take or choose a photo of the passport',
             passport_end: 'Passport expiry date', arrival_date: 'Arrival date',
-            is_driver: 'Do you work as a driver?', has_license: 'Do you have a driving licence?', yes: 'Yes', no: 'No',
+            is_driver: 'Do you know how to drive?', has_license: 'Do you have a driving licence?', yes: 'Yes', no: 'No',
             shoe_size: 'Shoe size', uniform_size: 'Safety uniform size', choose: 'Choose', send: 'Send', sending: 'Sending...',
             done: 'Your details have been sent', done_more: 'The office will review them. You can close this page.',
             preparing: 'Preparing the photo...', photo_check: 'Check that the writing is clear. To change the photo, tap the box again.',
@@ -251,12 +256,12 @@
             name: 'نام عربی میں (جیسا اقامہ پر ہے)', name_en: 'نام انگریزی میں (جیسا اقامہ پر ہے)',
             nationality: 'قومیت', phone: 'موبائل نمبر',
             email: 'ای میل (اختیاری)', qualification: 'تعلیمی قابلیت',
-            q_bachelor: 'بیچلر ڈگری', q_diploma: 'ڈپلومہ', q_secondary: 'ثانوی تعلیم', q_none: 'کوئی نہیں',
+            q_none: 'کوئی نہیں', qualification_photo: 'تعلیمی سند کی تصویر', qualification_photo_pick: 'سند کی تصویر لیں یا منتخب کریں',
             iqama_photo: 'اقامہ کی تصویر (ابشر سے)', iqama_photo_pick: 'ابشر سے اقامہ کی تصویر منتخب کریں',
             iqama_no: 'اقامہ نمبر', iqama_end: 'اقامہ ختم ہونے کی تاریخ (عیسوی)', iqama_profession: 'اقامہ پر لکھا ہوا پیشہ',
             passport_photo: 'پاسپورٹ کی تصویر', passport_photo_pick: 'پاسپورٹ کی تصویر لیں یا منتخب کریں',
             passport_end: 'پاسپورٹ ختم ہونے کی تاریخ', arrival_date: 'پہنچنے کی تاریخ',
-            is_driver: 'کیا آپ ڈرائیور کا کام کرتے ہیں؟', has_license: 'کیا آپ کے پاس ڈرائیونگ لائسنس ہے؟', yes: 'ہاں', no: 'نہیں',
+            is_driver: 'کیا آپ گاڑی چلانا جانتے ہیں؟', has_license: 'کیا آپ کے پاس ڈرائیونگ لائسنس ہے؟', yes: 'ہاں', no: 'نہیں',
             shoe_size: 'جوتے کا سائز', uniform_size: 'حفاظتی لباس کا سائز', choose: 'منتخب کریں', send: 'بھیجیں', sending: 'بھیجا جا رہا ہے...',
             done: 'آپ کی معلومات بھیج دی گئی ہیں', done_more: 'دفتر ان کا جائزہ لے گا۔ آپ یہ صفحہ بند کر سکتے ہیں۔',
             preparing: 'تصویر تیار ہو رہی ہے...', photo_check: 'دیکھ لیں کہ لکھائی صاف ہے۔ تصویر بدلنے کے لیے خانے کو دوبارہ دبائیں۔',
@@ -278,12 +283,12 @@
             name: 'الاسم بالعربي (كما في الإقامة)', name_en: 'الاسم بالإنجليزي (كما في الإقامة)',
             nationality: 'الجنسية', phone: 'رقم الجوال',
             email: 'الإيميل (اختياري)', qualification: 'المؤهل',
-            q_bachelor: 'بكالوريوس', q_diploma: 'دبلوما', q_secondary: 'ثانوية', q_none: 'لا يوجد',
+            q_none: 'لا يوجد', qualification_photo: 'صورة المؤهل', qualification_photo_pick: 'التقط أو اختر صورة المؤهل',
             iqama_photo: 'صورة الإقامة (من أبشر)', iqama_photo_pick: 'اختر صورة الإقامة من أبشر',
             iqama_no: 'رقم الإقامة', iqama_end: 'تاريخ انتهاء الإقامة (ميلادي)', iqama_profession: 'المهنة المكتوبة في الإقامة',
             passport_photo: 'صورة الجواز', passport_photo_pick: 'التقط أو اختر صورة الجواز',
             passport_end: 'تاريخ انتهاء الجواز (ميلادي)', arrival_date: 'موعد الوصول (ميلادي)',
-            is_driver: 'هل تعمل سائقاً (سواق)؟', has_license: 'هل معك رخصة قيادة؟', yes: 'نعم', no: 'لا',
+            is_driver: 'هل تعرف قيادة السيارة؟', has_license: 'هل معك رخصة قيادة؟', yes: 'نعم', no: 'لا',
             shoe_size: 'مقاس الحذاء', uniform_size: 'مقاس زي السلامة', choose: 'اختر', send: 'إرسال', sending: 'جارٍ الإرسال...',
             done: 'تم إرسال بياناتك', done_more: 'ستراجعها الإدارة. يمكنك إغلاق الصفحة.',
             preparing: 'جارٍ تجهيز الصورة...', photo_check: 'تأكد أن الكتابة واضحة. لتغيير الصورة اضغط على المربع مرة أخرى.',
@@ -310,10 +315,12 @@
 
     const $ = id => document.getElementById(id);
     const form = $('form');
-    const PHOTOS = ['iqama_photo', 'passport_photo'];
+    const PHOTOS = ['qualification_photo', 'iqama_photo', 'passport_photo'];
+    // صورة المؤهل مطلوبة بس لو فيه مؤهل
+    const needed = f => f !== 'qualification_photo' || !['', 'لا يوجد'].includes($('qualification').value);
     const DATES = ['iqama_end', 'passport_end', 'arrival_date'];
-    // بترتيب ظهورها في الصفحة، وكلها إجبارية ما عدا الإيميل
-    const FIELDS = ['name', 'name_en', 'nationality', 'phone', 'email', 'qualification', 'iqama_photo', 'iqama_no', 'iqama_end', 'iqama_profession',
+    // بترتيب ظهورها في الصفحة، وكلها إجبارية ما عدا الإيميل، وصورة المؤهل لو مفيش مؤهل
+    const FIELDS = ['name', 'name_en', 'nationality', 'phone', 'email', 'qualification', 'qualification_photo', 'iqama_photo', 'iqama_no', 'iqama_end', 'iqama_profession',
         'passport_photo', 'passport_end', 'arrival_date', 'is_driver', 'has_license', 'shoe_size', 'uniform_size'];
 
     $('test-banner').hidden = !TEST_MODE;
@@ -399,6 +406,7 @@
             URL.revokeObjectURL(url);
         }
     }
+    $('qualification').addEventListener('change', () => { $('qualification_photo-field').hidden = !needed('qualification_photo'); });
     const setError = (f, text) => {
         $(f + '-error').textContent = text;
         $(f).setAttribute('aria-invalid', String(!!text));
@@ -429,7 +437,7 @@
     function readForm() {
         const raw = new FormData(form);
         const data = {};
-        for (const f of FIELDS) data[f] = PHOTOS.includes(f) ? photos[f]?.file || null : (raw.get(f) || '').trim() || null;
+        for (const f of FIELDS) data[f] = PHOTOS.includes(f) ? needed(f) && photos[f]?.file || null : (raw.get(f) || '').trim() || null;
         for (const f of ['iqama_no', 'phone', 'shoe_size']) {
             if (data[f]) data[f] = latinDigits(data[f]).replace(/[\s\-()\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '');
         }
@@ -442,7 +450,7 @@
     function findErrors(d) {
         const errors = {};
         for (const f of FIELDS) {
-            if (d[f] || f === 'email') continue;
+            if (d[f] || f === 'email' || !needed(f)) continue;
             errors[f] = t(PHOTOS.includes(f) ? 'e_photo' : DATES.includes(f) ? 'e_date'
                 : ['nationality', 'qualification', 'is_driver', 'has_license', 'uniform_size'].includes(f) ? 'e_choose' : 'e_required');
         }
@@ -480,7 +488,7 @@
         e.preventDefault();
         if (!connected || $('submit').disabled) return;
         const data = readForm();
-        const files = PHOTOS.map(f => photos[f]); // نفس الصور اللي أسماؤها في الطلب
+        const files = PHOTOS.filter(needed).map(f => photos[f]); // نفس الصور اللي أسماؤها في الطلب
         $('send-error').hidden = true;
         if (!showErrors(findErrors(data))) return;
 
