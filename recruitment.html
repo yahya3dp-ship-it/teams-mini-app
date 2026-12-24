@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- شاشة مسؤول التوظيف | الإصدار v1.0 | 2026-12-24 -->
+<!-- شاشة مسؤول التوظيف | الإصدار v1.1 | 2026-12-24 -->
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
@@ -53,6 +53,8 @@
         .choice input { width: 1.2rem; height: 1.2rem; margin: 0; accent-color: #2563eb; }
         .inline { display: flex; gap: .5rem; }
         .inline input { flex: 1; min-width: 0; }
+        .expired { font-weight: 700; color: #b91c1c; }
+        .left { font-weight: 700; color: #047857; }
         .code { direction: ltr; unicode-bidi: isolate; }
         .notice { margin: 0 0 1rem; padding: .7rem .9rem; border-radius: .75rem; font-size: .92rem; font-weight: 600; }
         .warn { background: #fef3c7; color: #78350f; }
@@ -91,7 +93,7 @@
         <div id="rows"></div>
     </section>
     <section id="detail" hidden></section>
-    <footer>v1.0</footer>
+    <footer>v1.1</footer>
 </main>
 <dialog id="viewer"><img alt="الصورة بالحجم الكامل"><button type="button" class="plain">إغلاق</button></dialog>
 
@@ -106,6 +108,15 @@
     }
     const date = v => v ? new Intl.DateTimeFormat('ar-EG-u-ca-gregory-nu-latn', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
         .format(new Date(v + 'T00:00:00Z')) : '';
+    // الأيام الباقية على نهاية الإقامة أو من وقت ما انتهت، بتاريخ السعودية النهارده
+    const days = n => n === 1 ? 'يوم واحد' : n === 2 ? 'يومين' : n <= 10 ? n + ' أيام' : n + ' يوم';
+    function iqamaDays(end) {
+        if (!end) return null;
+        const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }).format(new Date());
+        const left = Math.round((Date.parse(end) - Date.parse(today)) / 86400000);
+        return el('span', { className: left < 0 ? 'expired' : 'left',
+            textContent: left > 0 ? 'باقي ' + days(left) : left < 0 ? 'منتهية من ' + days(-left) : 'بتنتهي النهارده' });
+    }
     const time = v => new Intl.DateTimeFormat('ar-EG-u-ca-gregory-nu-latn', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(v));
 
     function say(text, kind = 'bad') {
@@ -166,10 +177,10 @@
     }
 
     // ===== البيانات =====
-    const TASKS = 5;
+    const TASKS = 6;
     const TABS = [['new', 'جديدة'], ['tasks', 'تحت التجهيز'], ['done', 'خلصت'], ['rejected', 'مرفوضة']];
     let tab = 'new', requests = [], housings = [], supervisors = [];
-    const doneCount = o => [o.start_signed, o.housing_id, o.bed_confirmed, o.safety_clothes, o.supervisor_code].filter(Boolean).length;
+    const doneCount = o => [o.start_signed, o.housing_id, o.bed_confirmed, o.safety_uniform, o.safety_shoes, o.supervisor_code].filter(Boolean).length;
     const tabOf = r => r.status === 'accepted' ? (doneCount(r.tasks) === TASKS ? 'done' : 'tasks') : r.status;
 
     async function load() {
@@ -211,7 +222,8 @@
             return b;
         }));
         const rows = requests.filter(r => tabOf(r) === tab).map(r => el('button', { type: 'button', className: 'row', onclick: () => { say(''); showDetail(r.id); } },
-            el('span', {}, r.name, el('small', { textContent: `${r.nationality || ''} · وصل الطلب ${time(r.created_at)}` })),
+            el('span', {}, r.name, el('small', { textContent: `${r.nationality || ''} · وصل الطلب ${time(r.created_at)}` }),
+                r.iqama_end ? el('small', {}, 'الإقامة: ', iqamaDays(r.iqama_end)) : null),
             r.status === 'accepted' ? el('span', { className: 'tag' }, el('span', { className: 'code', textContent: r.employee_code }), ` · ${doneCount(r.tasks)} من ${TASKS}`) : null));
         $('rows').replaceChildren(...rows.length ? rows : [el('p', { className: 'empty', textContent: 'مفيش طلبات هنا.' })],
             el('button', { type: 'button', className: 'plain wide', textContent: 'تحديث', onclick: e => run(e.target, async () => { await load(); showList(); }) }));
@@ -241,7 +253,7 @@
         const r = requests.find(x => x.id === id);
         show('detail');
         const facts = [['الاسم بالعربي', r.name], ['الاسم بالإنجليزي', r.name_en], ['الجنسية', r.nationality], ['رقم الجوال', r.phone, true],
-            ['رقم الإقامة', r.iqama_no, true], ['نهاية الإقامة', date(r.iqama_end)], ['مهنة الإقامة', r.iqama_profession],
+            ['رقم الإقامة', r.iqama_no, true], ['نهاية الإقامة', date(r.iqama_end), false, iqamaDays(r.iqama_end)], ['مهنة الإقامة', r.iqama_profession],
             ['نهاية الجواز', date(r.passport_end)], ['موعد الوصول', date(r.arrival_date)], ['سواق؟', r.is_driver], ['رخصة؟', r.has_license],
             ['مقاس زي السلامة', r.uniform_size], ['مقاس الحذاء', r.shoe_size]];
         $('detail').replaceChildren(...[
@@ -252,7 +264,7 @@
             r.status === 'accepted' ? tasksCard(r) : null,
             r.status === 'rejected' ? el('p', { className: 'notice bad', textContent: 'مرفوض. ' + (r.reject_reason ? 'السبب: ' + r.reject_reason : 'من غير سبب مكتوب.') }) : null,
             el('div', { className: 'card' }, el('h3', { textContent: 'البيانات' }),
-                el('dl', {}, ...facts.map(([k, v, ltr]) => el('div', {}, el('dt', { textContent: k }), el('dd', {}, el('span', { className: ltr ? 'code' : '', textContent: v || '—' })))))),
+                el('dl', {}, ...facts.map(([k, v, ltr, more]) => el('div', {}, el('dt', { textContent: k }), el('dd', {}, el('span', { className: ltr ? 'code' : '', textContent: v || '—' }), more && el('div', {}, more)))))),
             el('div', { className: 'card' }, el('h3', { textContent: 'الصور' }),
                 el('div', { className: 'photos' }, photo('الإقامة', r.iqama_photo), photo('الجواز', r.passport_photo))),
             ...(r.status === 'new' ? decisionCards(r) : [])
@@ -261,15 +273,15 @@
     }
 
     function decisionCards(r) {
-        let sponsorship = null;
-        const approve = el('button', { type: 'button', className: 'wide', textContent: 'قبول وإصدار رقم وظيفي', disabled: true, onclick: () => run(approve, async () => {
+        let sponsorship = 'O'; // الموظف الجديد بييجي تلقائي على كفالة خارجية
+        const approve = el('button', { type: 'button', className: 'wide', textContent: 'قبول وإصدار رقم وظيفي', onclick: () => run(approve, async () => {
             const code = await call('approve_worker_request', { p_id: r.id, p_sponsorship: sponsorship });
             await load();
             showDetail(r.id);
             say(`تم القبول. الرقم الوظيفي: \u2066${code}\u2069`, 'good');
         }) });
         const option = (value, text) => el('label', { className: 'choice' },
-            el('input', { type: 'radio', name: 'sponsorship', value, onchange: () => { sponsorship = value; approve.disabled = false; } }), text);
+            el('input', { type: 'radio', name: 'sponsorship', value, checked: value === sponsorship, onchange: () => { sponsorship = value; } }), text);
         const reason = el('input', { id: 'reason', maxLength: 500 });
         const reject = el('button', { type: 'button', className: 'danger wide', textContent: 'رفض الطلب', onclick: () => run(reject, async () => {
             await call('reject_worker_request', { p_id: r.id, p_reason: reason.value });
@@ -280,7 +292,7 @@
         }) });
         return [
             el('div', { className: 'card' }, el('h3', { textContent: 'القبول' }), el('span', { className: 'label', textContent: 'نوع الكفالة' }),
-                option('A', 'على الكفالة (A)'), option('O', 'كفالة خارجية (O)'), approve),
+                option('O', 'كفالة خارجية (O)'), option('A', 'على الكفالة (A)'), approve),
             el('div', { className: 'card' }, el('h3', { textContent: 'الرفض' }),
                 el('div', { className: 'field' }, el('label', { htmlFor: 'reason', textContent: 'سبب الرفض (اختياري)' }), reason), reject)
         ];
@@ -295,7 +307,8 @@
         };
         const [signed, signedRow] = check('توقيع مباشرة العمل', o.start_signed);
         const [bed, bedRow] = check('تأكيد وجود سرير', o.bed_confirmed);
-        const [clothes, clothesRow] = check(`استلام ملابس السلامة (الزي ${r.uniform_size || '—'}، الحذاء ${r.shoe_size || '—'})`, o.safety_clothes);
+        const [uniform, uniformRow] = check(`استلام زي السلامة (مقاس ${r.uniform_size || '—'})`, o.safety_uniform);
+        const [shoes, shoesRow] = check(`استلام حذاء السلامة (مقاس ${r.shoe_size || '—'})`, o.safety_shoes);
 
         const housing = el('select', { id: 'housing' });
         const fillHousing = value => {
@@ -322,7 +335,7 @@
 
         const save = el('button', { type: 'button', className: 'wide', textContent: 'حفظ المهام', onclick: () => run(save, async () => {
             await call('save_worker_onboarding', { p_id: r.id, p_start_signed: signed.checked, p_housing_id: housing.value ? Number(housing.value) : null,
-                p_bed_confirmed: bed.checked, p_safety_clothes: clothes.checked, p_supervisor_code: supervisor.value || null });
+                p_bed_confirmed: bed.checked, p_safety_uniform: uniform.checked, p_safety_shoes: shoes.checked, p_supervisor_code: supervisor.value || null });
             await load();
             showDetail(r.id);
             const n = doneCount(requests.find(x => x.id === r.id).tasks);
@@ -332,7 +345,7 @@
             signedRow,
             el('div', { className: 'field' }, el('label', { htmlFor: 'housing', textContent: 'السكن' }), housing),
             el('div', { className: 'field inline' }, newName, add),
-            bedRow, clothesRow,
+            bedRow, uniformRow, shoesRow,
             el('div', { className: 'field' }, el('label', { htmlFor: 'supervisor', textContent: 'المشرف' }), supervisor),
             save);
     }

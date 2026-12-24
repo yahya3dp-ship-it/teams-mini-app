@@ -1,7 +1,11 @@
 -- ============================================================
--- شاشة مسؤول التوظيف  |  recruitment  |  الإصدار v1.0  |  2026-12-24
+-- شاشة مسؤول التوظيف  |  recruitment  |  الإصدار v1.1  |  2026-12-24
 -- قبول أو رفض طلبات الموظفين الجدد، والرقم الوظيفي التلقائي، وقائمة مهام كل موظف.
 -- شغله بعد worker_requests_v1.1.sql (ولو شغلت v1.1 تاني بعد كده، شغل الملف ده وراه).
+-- بدل v1.0، ويشتغل سواء v1.0 اتشغل قبل كده أو لأ. المسؤولين وآخر رقم اللي اتحددوا قبل كده بيفضلوا.
+--
+-- الجديد عن v1.0: ملابس السلامة بقت مهمتين (الزي لوحده والحذاء لوحده)،
+-- والموظف الجديد بيتقبل تلقائي على كفالة خارجية (O) لو ماتحددش غير كده.
 --
 -- الرقم الوظيفي: رقم + شرطة + حرف الكفالة. A = على الكفالة، O = كفالة خارجية. مثال: 10034-A
 -- الرقم الجديد = أكبر رقم موجود (في جدول العمال أو اللي اتحدد كآخر رقم) + 1.
@@ -90,16 +94,30 @@ create table if not exists public.worker_onboarding (
   start_signed      boolean not null default false,
   housing_id        bigint references public.housings (id),
   bed_confirmed     boolean not null default false,
-  safety_clothes    boolean not null default false,
+  safety_uniform    boolean not null default false,
+  safety_shoes      boolean not null default false,
   supervisor_code   text,
   updated_at        timestamptz not null default now(),
   updated_by        uuid
 );
+-- لو v1.0 اتشغل: "ملابس السلامة" اللي اتعلمت بتتحسب للزي والحذاء
+do $$
+begin
+  if exists (select 1 from information_schema.columns where table_schema = 'public'
+             and table_name = 'worker_onboarding' and column_name = 'safety_clothes') then
+    alter table public.worker_onboarding rename column safety_clothes to safety_uniform;
+    alter table public.worker_onboarding add column safety_shoes boolean not null default false;
+    update public.worker_onboarding set safety_shoes = safety_uniform;
+  end if;
+end $$;
+drop function if exists public.save_worker_onboarding(uuid, boolean, bigint, boolean, boolean, text);
+
 comment on table  public.worker_onboarding                 is 'قائمة مهام الموظف الجديد بعد القبول';
 comment on column public.worker_onboarding.start_signed    is 'توقيع مباشرة العمل';
 comment on column public.worker_onboarding.housing_id      is 'السكن';
 comment on column public.worker_onboarding.bed_confirmed   is 'تأكيد وجود سرير';
-comment on column public.worker_onboarding.safety_clothes  is 'استلام ملابس السلامة';
+comment on column public.worker_onboarding.safety_uniform  is 'استلام زي السلامة';
+comment on column public.worker_onboarding.safety_shoes    is 'استلام حذاء السلامة';
 comment on column public.worker_onboarding.supervisor_code is 'كود المشرف';
 
 -- 2) الصلاحيات
@@ -137,7 +155,7 @@ begin
 end $$;
 
 -- قبول الطلب: بياخد الرقم التالي، ويضيف العامل، ويفتح قائمة المهام
-create or replace function public.approve_worker_request(p_id uuid, p_sponsorship text) returns text
+create or replace function public.approve_worker_request(p_id uuid, p_sponsorship text default 'O') returns text
 language plpgsql security definer set search_path = '' as $$
 declare
   r      public.worker_requests;
@@ -201,7 +219,7 @@ end $$;
 -- حفظ قائمة المهام. السرير مايتأكدش من غير سكن
 create or replace function public.save_worker_onboarding(
   p_id uuid, p_start_signed boolean, p_housing_id bigint, p_bed_confirmed boolean,
-  p_safety_clothes boolean, p_supervisor_code text) returns void
+  p_safety_uniform boolean, p_safety_shoes boolean, p_supervisor_code text) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   perform private.require_officer();
@@ -214,8 +232,8 @@ begin
   end if;
   update public.worker_onboarding
      set start_signed = coalesce(p_start_signed, false), housing_id = p_housing_id,
-         bed_confirmed = coalesce(p_bed_confirmed, false), safety_clothes = coalesce(p_safety_clothes, false),
-         supervisor_code = p_supervisor_code, updated_at = now(), updated_by = auth.uid()
+         bed_confirmed = coalesce(p_bed_confirmed, false), safety_uniform = coalesce(p_safety_uniform, false),
+         safety_shoes = coalesce(p_safety_shoes, false), supervisor_code = p_supervisor_code, updated_at = now(), updated_by = auth.uid()
    where request_id = p_id;
   if not found then
     raise exception 'الموظف ده مالوش قائمة مهام.';
@@ -289,10 +307,10 @@ revoke all on all functions in schema private from public, anon, authenticated;
 grant usage on schema private to authenticated;
 grant execute on function private.is_recruitment_officer() to authenticated;
 revoke all on function public.approve_worker_request(uuid, text), public.reject_worker_request(uuid, text),
-  public.save_worker_onboarding(uuid, boolean, bigint, boolean, boolean, text),
+  public.save_worker_onboarding(uuid, boolean, bigint, boolean, boolean, boolean, text),
   public.add_housing(text), public.list_supervisors() from public, anon, authenticated;
 grant execute on function public.approve_worker_request(uuid, text), public.reject_worker_request(uuid, text),
-  public.save_worker_onboarding(uuid, boolean, bigint, boolean, boolean, text),
+  public.save_worker_onboarding(uuid, boolean, bigint, boolean, boolean, boolean, text),
   public.add_housing(text), public.list_supervisors() to authenticated;
 
 commit;
