@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- شاشة التوظيف (المدير والمحاسب ومسؤول التسكين) | الإصدار v2.4 | 2026-12-26 -->
+<!-- شاشة التوظيف (المدير والمحاسب ومسؤول التسكين) | الإصدار v2.5 | 2026-12-26 -->
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
@@ -95,7 +95,7 @@
         <div id="rows"></div>
     </section>
     <section id="detail" hidden></section>
-    <footer>v2.4</footer>
+    <footer>v2.5</footer>
 </main>
 <dialog id="viewer"><img alt="الصورة بالحجم الكامل"><button type="button" class="plain">إغلاق</button></dialog>
 
@@ -194,7 +194,10 @@
         if (role === 'accountant') {
             requests = await select('worker_requests?select=*&order=created_at.asc');
         } else if (role === 'manager') {
-            const [all, tasks] = await Promise.all([select('worker_requests?select=*&order=created_at.asc'), call('manager_tasks')]);
+            let all, tasks;
+            [all, tasks, supervisors, housings] = await Promise.all([select('worker_requests?select=*&order=created_at.asc'), call('manager_tasks'),
+                call('list_supervisors'), select('housings?select=id,name&order=name.asc')]);
+            deletePendingPhotos().catch(() => {});
             const byId = new Map(tasks.map(x => [x.id, x]));
             requests = all.map(r => ({ ...r, ...byId.get(r.id) }));
         } else {
@@ -284,7 +287,8 @@
             ['رقم الإقامة', r.iqama_no, true], ['نهاية الإقامة', date(r.iqama_end), false, iqamaDays(r.iqama_end)], ['مهنة الإقامة', r.iqama_profession],
             ['نهاية جواز السفر', date(r.passport_end)], ['موعد الوصول', date(r.arrival_date)], ['هل يعرف القيادة؟', r.is_driver], ['هل لديه رخصة قيادة؟', r.has_license],
             ['هل عمل في أعمال الكهرباء سابقًا؟', r.electrical_experience], ['الحِرَف الأخرى التي يتقنها', crafts(r)],
-            ['مقاس زي السلامة', r.uniform_size], ['مقاس الحذاء', r.shoe_size]]
+            ['مقاس زي السلامة', r.uniform_size], ['مقاس الحذاء', r.shoe_size],
+            ...(manager && r.status === 'accepted' ? [['نوع الكفالة', { A: 'على الكفالة (A)', O: 'كفالة خارجية (O)' }[r.sponsorship]], ['تاريخ القبول', time(r.accepted_at)]] : [])]
             : [['الاسم بالعربية', r.name], ['الاسم بالإنجليزية', r.name_en], ['الجنسية', r.nationality], ['رقم الجوال', r.phone, true],
             ['موعد الوصول', date(r.arrival_date)], ['مقاس زي السلامة', r.uniform_size], ['مقاس الحذاء', r.shoe_size]];
         $('detail').replaceChildren(...[
@@ -292,34 +296,100 @@
             el('p', {}),
             el('div', { className: 'card row' }, el('h2', { textContent: r.name }),
                 r.employee_code ? el('span', { className: 'tag code', textContent: r.employee_code }) : null),
-            role === 'housing' ? tasksCard(r) : null,
-            manager && r.status === 'accepted' ? managerCard(r) : null,
-            accountant && r.status === 'accepted' ? acceptedCard(r) : null,
+            (accountant || manager) && r.status === 'accepted' ? acceptedCard(r) : null,
+            role === 'housing' || manager && r.status === 'accepted' ? tasksCard(r) : null,
             r.status === 'rejected' ? el('p', { className: 'notice bad', textContent: 'الطلب مرفوض. ' + (r.reject_reason ? 'السبب: ' + r.reject_reason : 'لم يُذكر سبب.') }) : null,
             el('div', { className: 'card' }, el('h3', { textContent: 'البيانات' }),
-                factList(facts)),
+                factList(facts), manager ? el('p', {}) : null,
+                manager ? el('button', { type: 'button', className: 'plain wide', textContent: 'تعديل البيانات', onclick: e => {
+                    const card = editCard(r);
+                    e.target.closest('.card').replaceWith(card);
+                    card.scrollIntoView();
+                } }) : null),
             accountant || manager ? el('div', { className: 'card' }, el('h3', { textContent: 'الصور' }),
                 el('div', { className: 'photos' }, photo('الإقامة', r.iqama_photo), photo('جواز السفر', r.passport_photo),
                     r.license_photo ? photo('رخصة القيادة', r.license_photo) : null,
                     r.qualification_photo ? photo('المؤهل', r.qualification_photo) : null)) : null,
-            ...(accountant && r.status === 'new' ? decisionCards(r) : [])
+            ...((accountant || manager) && r.status === 'new' ? decisionCards(r) : []),
+            manager ? deleteCard(r) : null
         ].filter(Boolean));
         scrollTo(0, 0);
     }
 
     // ===== المدير =====
-    // اطلاع فقط: كل ما سجّله المحاسب ومسؤول التسكين، دون تعديل
-    function managerCard(r) {
-        const yes = v => v == null ? '' : v ? 'نعم' : 'لا';
-        const received = (v, on) => yes(v) + (v && on ? ` (${date(on)})` : '');
-        return el('div', {},
-            el('div', { className: 'card' }, el('h3', { textContent: 'بيانات المحاسب' }), factList([
-                ['الراتب (ريال)', r.salary == null ? '' : String(r.salary)], ['نوع الكفالة', { A: 'على الكفالة (A)', O: 'كفالة خارجية (O)' }[r.sponsorship]],
-                ['هل عليه مديونيات؟', yes(r.has_debt)], ...(r.has_debt ? [['مبلغ المديونية (ريال)', String(r.debt_amount ?? '')], ['سبب المديونية', r.debt_reason]] : []),
-                ['هل وقّع مباشرة العمل؟', yes(r.start_signed)], ['تاريخ القبول', time(r.accepted_at)], ['ملاحظات المحاسب', r.accountant_notes]])),
-            el('div', { className: 'card' }, el('h3', { textContent: `السكن والمهام (${doneCount(r)} من ${TASKS})` }), factList([
-                ['السكن', r.housing_name], ['تأكيد وجود سرير', yes(r.bed_confirmed)], ['المشرف', r.supervisor_name || r.supervisor_code],
-                ['استلام زي السلامة', received(r.safety_uniform, r.uniform_issued_on)], ['استلام حذاء السلامة', received(r.safety_shoes, r.shoes_issued_on)]])));
+    const YES_NO = ['نعم', 'لا'];
+    const CRAFTS = ['حداد لحام', 'حداد مسلح', 'نجار مسلح', 'نجار أبواب', 'بناء', 'مبلط', 'دهان', 'غير ذلك', 'لا يوجد'];
+    // [الحقل، الاسم، النوع أو الخيارات، إلزامي]
+    const EDITABLE = [['name', 'الاسم بالعربية', 'text', true], ['name_en', 'الاسم بالإنجليزية', 'ltr', true], ['nationality', 'الجنسية', 'text'], ['phone', 'رقم الجوال', 'ltr', true],
+        ['email', 'البريد الإلكتروني', 'ltr'], ['qualification', 'المؤهل', ['Matric', 'FA', 'FSC', 'I Com', 'B Com', 'DAE', 'BS', 'SSC', 'HSC', 'Diploma', 'لا يوجد']],
+        ['iqama_no', 'رقم الإقامة', 'ltr', true], ['iqama_end', 'نهاية الإقامة', 'date'], ['iqama_profession', 'مهنة الإقامة', 'text'], ['passport_end', 'نهاية جواز السفر', 'date'],
+        ['arrival_date', 'موعد الوصول', 'date'], ['is_driver', 'هل يعرف القيادة؟', YES_NO], ['has_license', 'هل لديه رخصة قيادة؟', YES_NO],
+        ['electrical_experience', 'هل عمل في أعمال الكهرباء سابقًا؟', YES_NO], ['uniform_size', 'مقاس زي السلامة', ['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL']], ['shoe_size', 'مقاس الحذاء', 'ltr']];
+
+    function editCard(r) {
+        const inputs = {};
+        const nodes = EDITABLE.map(([f, text, type, required]) => {
+            // القيمة القديمة تبقى خيارًا ولو لم تكن في القائمة
+            const input = inputs[f] = Array.isArray(type)
+                ? el('select', {}, new Option('غير محدد', ''), ...[...new Set([...type, r[f]])].filter(Boolean).map(v => new Option(v, v)))
+                : el('input', { type: type === 'date' ? 'date' : 'text', maxLength: 150, dir: type === 'text' ? 'auto' : 'ltr', required: !!required });
+            input.value = r[f] ?? '';
+            return field('edit-' + f, text, input);
+        });
+        const boxes = CRAFTS.map(c => el('input', { type: 'checkbox', value: c, checked: (r.crafts || []).includes(c) }));
+        const other = el('input', { maxLength: 100, value: r.craft_other ?? '' });
+        const otherField = field('edit-craft_other', 'حرفة أخرى', other);
+        const sync = e => {
+            // "لا يوجد" لا يجتمع مع حرفة أخرى
+            if (e?.target.checked) for (const b of boxes) if ((b.value === 'لا يوجد') !== (e.target.value === 'لا يوجد')) b.checked = false;
+            otherField.hidden = !boxes.some(b => b.checked && b.value === 'غير ذلك');
+        };
+        boxes.forEach(b => { b.onchange = sync; });
+        sync();
+        const save = el('button', { className: 'wide', textContent: 'حفظ البيانات' });
+        return el('form', { className: 'card', onsubmit: e => {
+            e.preventDefault();
+            run(save, async () => {
+                const data = Object.fromEntries(Object.entries(inputs).map(([f, input]) => [f, input.value.trim() || null]));
+                const chosen = boxes.filter(b => b.checked).map(b => b.value);
+                data.crafts = chosen.length ? chosen : null;
+                data.craft_other = otherField.hidden ? null : other.value.trim() || null;
+                await call('update_worker_request', { p_id: r.id, p_data: data });
+                await load();
+                showDetail(r.id);
+                say('تم حفظ البيانات.', 'good');
+            });
+        } }, el('h3', { textContent: 'تعديل البيانات' }), ...nodes,
+            el('span', { className: 'label', textContent: 'الحِرَف الأخرى التي يتقنها' }), el('div', { className: 'pair' }, ...boxes.map(b => el('label', { className: 'choice' }, b, b.value))),
+            otherField, el('div', { className: 'pair' }, save, el('button', { type: 'button', className: 'plain', textContent: 'إلغاء', onclick: () => { say(''); showDetail(r.id); } })));
+    }
+
+    // تحذف الصفحة صور الطلبات المحذوفة. ما يتعذّر حذفه يبقى مسجلًا وتُعاد محاولته عند فتح الشاشة. تعيد عدد الصور المتبقية
+    async function deletePendingPhotos() {
+        const files = await call('pending_photo_deletions');
+        if (!files.length) return 0;
+        await api('/storage/v1/object/worker-documents', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: files }) });
+        return (await call('pending_photo_deletions')).length;
+    }
+
+    function deleteCard(r) {
+        const code = el('input', { dir: 'ltr', autocomplete: 'off' });
+        const confirm = el('button', { type: 'button', className: 'danger', textContent: 'نعم، احذف نهائيًا', onclick: () => run(confirm, async () => {
+            await call('delete_worker_request', { p_id: r.id, p_employee_code: r.employee_code ? code.value.trim() : null });
+            const left = await deletePendingPhotos().catch(() => -1);
+            requests = requests.filter(x => x.id !== r.id);
+            showList();
+            if (left) say('حُذف الطلب، لكن تعذّر حذف بعض صوره. ستُعاد المحاولة عند فتح الشاشة مرة أخرى.');
+            else say('تم حذف الطلب وصوره نهائيًا.', 'good');
+        }) });
+        const box = el('div', { hidden: true },
+            el('p', { className: 'notice bad', textContent: r.employee_code
+                ? 'سيُحذف الطلب وصوره، ومعه سجل العامل في جدول العمال ومهامه وعهدته. لا يمكن التراجع عن الحذف.'
+                : 'سيُحذف الطلب وصوره. لا يمكن التراجع عن الحذف.' }),
+            r.employee_code ? field('delete-code', `للتأكيد اكتب الرقم الوظيفي: \u2066${r.employee_code}\u2069`, code) : null,
+            el('div', { className: 'pair' }, confirm, el('button', { type: 'button', className: 'plain', textContent: 'إلغاء', onclick: () => { box.hidden = true; start.hidden = false; } })));
+        const start = el('button', { type: 'button', className: 'danger wide', textContent: 'حذف الطلب نهائيًا', onclick: () => { box.hidden = false; start.hidden = true; } });
+        return el('div', { className: 'card' }, el('h3', { textContent: 'الحذف' }), start, box);
     }
 
     // ===== المحاسب =====
