@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- نموذج الموظفين الجدد | الإصدار v1.9 | 2026-12-26 -->
+<!-- نموذج الموظفين الجدد | الإصدار v2.0 | 2026-12-26 -->
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
@@ -26,7 +26,7 @@
         .field:last-child { margin-bottom: 0; }
         label, .label { display: block; margin-bottom: .3rem; font-size: .9rem; font-weight: 700; }
         .opt { font-weight: 400; color: #64748b; }
-        input:not([type=radio]), select, textarea {
+        input:not([type=radio], [type=checkbox]), select, textarea {
             width: 100%; min-height: 48px; padding: .6rem .8rem; font: inherit; font-size: 1rem; color: inherit;
             background: #fff; border: 1px solid #94a3b8; border-radius: .75rem; -webkit-appearance: none; appearance: none; }
         select { -webkit-appearance: auto; appearance: auto; }
@@ -71,7 +71,8 @@
         .choices { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
         .choices label { display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 48px; margin: 0;
             font-size: 1rem; border: 1px solid #94a3b8; border-radius: .75rem; cursor: pointer; }
-        .choices input { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: #214165; }
+        .choices.many label { justify-content: flex-start; padding: .4rem .7rem; font-size: .95rem; line-height: 1.4; }
+        .choices input { flex: none; width: 1.15rem; height: 1.15rem; margin: 0; accent-color: #214165; }
         .choices label:has(input:checked) { background: #eff3f8; border-color: #214165; }
         button { width: 100%; min-height: 52px; font: inherit; font-size: 1.05rem; font-weight: 800; color: #fff; background: #214165;
             border: 0; border-radius: .9rem; cursor: pointer; }
@@ -223,6 +224,31 @@
                 <button type="button" class="again" id="license_photo-crop" data-t="crop_again" hidden></button>
                 <p class="hint" id="license_photo-hint" aria-live="polite"></p>
             </div>
+            <div class="field" role="radiogroup" aria-labelledby="electrical_experience-label" id="electrical_experience">
+                <span class="label" id="electrical_experience-label" data-t="electrical_experience"></span>
+                <div class="choices">
+                    <label><input type="radio" name="electrical_experience" value="نعم" required> <span data-t="yes"></span></label>
+                    <label><input type="radio" name="electrical_experience" value="لا"> <span data-t="no"></span></label>
+                </div>
+            </div>
+            <div class="field" role="group" aria-labelledby="crafts-label" id="crafts">
+                <span class="label" id="crafts-label" data-t="crafts"></span>
+                <div class="choices many">
+                    <label><input type="checkbox" name="crafts" value="حداد لحام"> <span data-t="c_welder"></span></label>
+                    <label><input type="checkbox" name="crafts" value="حداد مسلح"> <span data-t="c_steel"></span></label>
+                    <label><input type="checkbox" name="crafts" value="نجار مسلح"> <span data-t="c_shutter"></span></label>
+                    <label><input type="checkbox" name="crafts" value="نجار أبواب"> <span data-t="c_doors"></span></label>
+                    <label><input type="checkbox" name="crafts" value="بناء"> <span data-t="c_mason"></span></label>
+                    <label><input type="checkbox" name="crafts" value="مبلط"> <span data-t="c_tiler"></span></label>
+                    <label><input type="checkbox" name="crafts" value="دهان"> <span data-t="c_painter"></span></label>
+                    <label><input type="checkbox" name="crafts" value="غير ذلك"> <span data-t="c_other"></span></label>
+                    <label><input type="checkbox" name="crafts" value="لا يوجد"> <span data-t="c_none"></span></label>
+                </div>
+            </div>
+            <div class="field" id="craft_other-field" hidden>
+                <label for="craft_other" data-t="craft_other"></label>
+                <input id="craft_other" name="craft_other" maxlength="100" dir="auto" autocomplete="off">
+            </div>
             <div class="field">
                 <label for="shoe_size" data-t="shoe_size"></label>
                 <input id="shoe_size" name="shoe_size" class="ltr" inputmode="numeric" maxlength="4" placeholder="42" required>
@@ -246,7 +272,7 @@
         <p data-t="done_more"></p>
     </section>
     </div>
-    <footer>v1.9</footer>
+    <footer>v2.0</footer>
 </main>
 
 <dialog id="crop" aria-labelledby="crop-title">
@@ -293,6 +319,7 @@
             is_driver: 'Do you know how to drive?', has_license: 'Do you have a driving licence?', yes: 'Yes', no: 'No',
             license_photo: 'Photo of the driving licence', license_photo_pick: 'Take or choose a photo of the licence',
             crop_help: 'Drag the corners so that only the document is inside the frame.', crop_rotate: 'Rotate', crop_done: 'Done', crop_cancel: 'Cancel', crop_again: 'Crop again', e_crop: 'The selected part is too small to read. Make the frame bigger.',
+            electrical_experience: 'Have you worked in electrical work before?', crafts: 'Are you skilled in another trade or manual craft? (You can choose more than one)', c_welder: 'Welder', c_steel: 'Steel fixer', c_shutter: 'Shuttering carpenter', c_doors: 'Door carpenter', c_mason: 'Mason', c_tiler: 'Tiler', c_painter: 'Painter', c_other: 'Other (write it)', c_none: 'None', craft_other: 'Write the trade', e_craft_other: 'Write the name of the trade.',
             shoe_size: 'Shoe size', uniform_size: 'Safety uniform size', choose: 'Choose', send: 'Send', sending: 'Sending...',
             done: 'Your details have been sent', done_more: 'The office will review them. You can close this page.',
             preparing: 'Preparing the photo...', photo_check: 'Check that the writing is clear. To change the photo, tap the box again.',
@@ -322,6 +349,7 @@
             is_driver: 'کیا آپ گاڑی چلانا جانتے ہیں؟', has_license: 'کیا آپ کے پاس ڈرائیونگ لائسنس ہے؟', yes: 'ہاں', no: 'نہیں',
             license_photo: 'ڈرائیونگ لائسنس کی تصویر', license_photo_pick: 'لائسنس کی تصویر لیں یا منتخب کریں',
             crop_help: 'کونوں کو کھینچیں تاکہ فریم کے اندر صرف دستاویز رہے۔', crop_rotate: 'گھمائیں', crop_done: 'ٹھیک ہے', crop_cancel: 'منسوخ کریں', crop_again: 'دوبارہ کاٹیں', e_crop: 'منتخب حصہ بہت چھوٹا ہے اور پڑھا نہیں جا سکتا۔ فریم بڑا کریں۔',
+            electrical_experience: 'کیا آپ نے پہلے بجلی کا کام کیا ہے؟', crafts: 'کیا آپ کوئی اور ہنر یا دستی کام اچھی طرح جانتے ہیں؟ (ایک سے زیادہ منتخب کر سکتے ہیں)', c_welder: 'ویلڈر', c_steel: 'سریا باندھنے والا (اسٹیل فکسر)', c_shutter: 'شٹرنگ کارپینٹر', c_doors: 'دروازوں کا بڑھئی', c_mason: 'راج مستری', c_tiler: 'ٹائل لگانے والا', c_painter: 'رنگ ساز (پینٹر)', c_other: 'کوئی اور (لکھیں)', c_none: 'کوئی نہیں', craft_other: 'ہنر کا نام لکھیں', e_craft_other: 'ہنر کا نام لکھیں۔',
             shoe_size: 'جوتے کا سائز', uniform_size: 'حفاظتی لباس کا سائز', choose: 'منتخب کریں', send: 'بھیجیں', sending: 'بھیجا جا رہا ہے...',
             done: 'آپ کی معلومات بھیج دی گئی ہیں', done_more: 'دفتر ان کا جائزہ لے گا۔ آپ یہ صفحہ بند کر سکتے ہیں۔',
             preparing: 'تصویر تیار ہو رہی ہے...', photo_check: 'دیکھ لیں کہ لکھائی صاف ہے۔ تصویر بدلنے کے لیے خانے کو دوبارہ دبائیں۔',
@@ -351,6 +379,7 @@
             is_driver: 'আপনি কি গাড়ি চালাতে জানেন?', has_license: 'আপনার কি ড্রাইভিং লাইসেন্স আছে?', yes: 'হ্যাঁ', no: 'না',
             license_photo: 'ড্রাইভিং লাইসেন্সের ছবি', license_photo_pick: 'লাইসেন্সের ছবি তুলুন বা বেছে নিন',
             crop_help: 'কোণগুলো টেনে ফ্রেমের ভেতরে শুধু কাগজটি রাখুন।', crop_rotate: 'ঘোরান', crop_done: 'ঠিক আছে', crop_cancel: 'বাতিল', crop_again: 'আবার ক্রপ করুন', e_crop: 'বাছাই করা অংশটি খুব ছোট, লেখা পড়া যাবে না। ফ্রেম বড় করুন।',
+            electrical_experience: 'আপনি কি আগে বৈদ্যুতিক কাজ করেছেন?', crafts: 'আপনি কি অন্য কোনো কারিগরি বা হাতের কাজে দক্ষ? (একাধিক বেছে নিতে পারেন)', c_welder: 'ওয়েল্ডার', c_steel: 'রড মিস্ত্রি', c_shutter: 'শাটারিং মিস্ত্রি', c_doors: 'দরজার কাঠমিস্ত্রি', c_mason: 'রাজমিস্ত্রি', c_tiler: 'টাইলস মিস্ত্রি', c_painter: 'রং মিস্ত্রি', c_other: 'অন্যান্য (লিখুন)', c_none: 'নেই', craft_other: 'কাজের নাম লিখুন', e_craft_other: 'কাজের নাম লিখুন।',
             shoe_size: 'জুতার সাইজ', uniform_size: 'সুরক্ষা পোশাকের সাইজ', choose: 'বেছে নিন', send: 'পাঠান', sending: 'পাঠানো হচ্ছে...',
             done: 'আপনার তথ্য পাঠানো হয়েছে', done_more: 'অফিস তথ্যগুলো যাচাই করবে। আপনি এই পেজটি বন্ধ করতে পারেন।',
             preparing: 'ছবি প্রস্তুত হচ্ছে...', photo_check: 'লেখা পরিষ্কার দেখা যাচ্ছে কিনা দেখে নিন। ছবি বদলাতে ঘরটিতে আবার চাপুন।',
@@ -380,6 +409,7 @@
             is_driver: 'هل تعرف قيادة السيارة؟', has_license: 'هل لديك رخصة قيادة؟', yes: 'نعم', no: 'لا',
             license_photo: 'صورة رخصة القيادة', license_photo_pick: 'التقط أو اختر صورة الرخصة',
             crop_help: 'اسحب الزوايا ليبقى المستند وحده داخل الإطار.', crop_rotate: 'تدوير', crop_done: 'تم', crop_cancel: 'إلغاء', crop_again: 'إعادة القص', e_crop: 'الجزء المحدد صغير وغير مقروء. كبّر الإطار.',
+            electrical_experience: 'هل عملت في أعمال الكهرباء سابقًا؟', crafts: 'هل تتقن صنعة أو حرفة يدوية أخرى؟ (يمكنك اختيار أكثر من إجابة)', c_welder: 'حداد لحام', c_steel: 'حداد مسلح', c_shutter: 'نجار مسلح', c_doors: 'نجار أبواب', c_mason: 'بنّاء', c_tiler: 'مبلّط', c_painter: 'دهّان', c_other: 'غير ذلك (اكتبها)', c_none: 'لا يوجد', craft_other: 'اكتب الحرفة', e_craft_other: 'اكتب اسم الحرفة.',
             shoe_size: 'مقاس الحذاء', uniform_size: 'مقاس زي السلامة', choose: 'اختر', send: 'إرسال', sending: 'جارٍ الإرسال...',
             done: 'تم إرسال بياناتك', done_more: 'ستراجعها الإدارة. يمكنك إغلاق الصفحة.',
             preparing: 'جارٍ تجهيز الصورة...', photo_check: 'تأكد أن الكتابة واضحة. لتغيير الصورة اضغط على المربع مرة أخرى.',
@@ -389,7 +419,7 @@
             e_iqama: 'يتكون رقم الإقامة من 10 أرقام.', e_phone: 'رقم الجوال غير صحيح.', e_email: 'البريد الإلكتروني غير صحيح.',
             e_year: 'راجع السنة، التاريخ ميلادي.', e_shoe: 'اكتب المقاس بالأرقام، مثل 42.',
             e_data: 'لم يتم الإرسال. راجع البيانات وحاول مرة أخرى.', e_system: 'لم يتم الإرسال بسبب مشكلة في النظام. أبلغ الإدارة.',
-            e_network: 'لم يتم الإرسال. تحقق من الإنترنت واضغط إرسال مرة أخرى، فبياناتك ما زالت محفوظة في الصفحة.' 
+            e_network: 'لم يتم الإرسال. تحقق من الإنترنت واضغط إرسال مرة أخرى، فبياناتك ما زالت محفوظة في الصفحة.'
         }
     };
     // [القيمة المسجلة، إنجليزي، أوردو، بنغالي]
@@ -410,11 +440,13 @@
     const CROPPED = ['iqama_photo', 'passport_photo', 'license_photo']; // الصور التي تُقص قبل الإرسال
     // صورة المؤهل مطلوبة إن وُجد مؤهل، وصورة الرخصة مطلوبة إن وُجدت رخصة
     const needed = f => f === 'qualification_photo' ? !['', 'لا يوجد'].includes($('qualification').value)
-        : f === 'license_photo' ? form.elements.has_license.value === 'نعم' : true;
+        : f === 'license_photo' ? form.elements.has_license.value === 'نعم'
+        : f === 'craft_other' ? chosenCrafts().includes('غير ذلك') : true;
+    const chosenCrafts = () => [...form.querySelectorAll('[name=crafts]:checked')].map(c => c.value);
     const DATES = ['iqama_end', 'passport_end', 'arrival_date'];
     // بترتيب ظهورها في الصفحة، وكلها إلزامية ما عدا البريد الإلكتروني، وصورة المؤهل إن لم يوجد مؤهل، وصورة الرخصة إن لم توجد رخصة
     const FIELDS = ['iqama_photo', 'name', 'name_en', 'nationality', 'iqama_no', 'iqama_end', 'iqama_profession', 'phone', 'email', 'qualification', 'qualification_photo',
-        'passport_photo', 'passport_end', 'arrival_date', 'is_driver', 'has_license', 'license_photo', 'shoe_size', 'uniform_size'];
+        'passport_photo', 'passport_end', 'arrival_date', 'is_driver', 'has_license', 'license_photo', 'electrical_experience', 'crafts', 'craft_other', 'shoe_size', 'uniform_size'];
 
     $('offline-banner').hidden = connected;
     $('submit').disabled = !connected;
@@ -619,8 +651,12 @@
     });
     addEventListener('resize', drawCrop);
 
-    form.addEventListener('change', () => {
-        for (const f of ['qualification_photo', 'license_photo']) $(f + '-field').hidden = !needed(f);
+    form.addEventListener('change', e => {
+        // "لا يوجد" لا يجتمع مع حرفة أخرى
+        if (e.target.name === 'crafts' && e.target.checked) for (const c of form.querySelectorAll('[name=crafts]')) {
+            if ((c.value === 'لا يوجد') !== (e.target.value === 'لا يوجد')) c.checked = false;
+        }
+        for (const f of ['qualification_photo', 'license_photo', 'craft_other']) $(f + '-field').hidden = !needed(f);
     });
     const setError = (f, text) => {
         $(f + '-error').textContent = text;
@@ -720,6 +756,9 @@
         const raw = new FormData(form);
         const data = {};
         for (const f of FIELDS) data[f] = PHOTOS.includes(f) ? needed(f) && photos[f]?.file || null : (raw.get(f) || '').trim() || null;
+        data.crafts = chosenCrafts();
+        if (!data.crafts.length) data.crafts = null;
+        if (!needed('craft_other')) data.craft_other = null;
         for (const f of ['iqama_no', 'phone', 'shoe_size']) {
             if (data[f]) data[f] = latinDigits(data[f]).replace(/[\s\-()\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '');
         }
@@ -734,7 +773,7 @@
         for (const f of FIELDS) {
             if (d[f] || f === 'email' || !needed(f)) continue;
             errors[f] = t(PHOTOS.includes(f) ? 'e_photo' : DATES.includes(f) ? 'e_date'
-                : ['nationality', 'qualification', 'is_driver', 'has_license', 'uniform_size'].includes(f) ? 'e_choose' : 'e_required');
+                : ['nationality', 'qualification', 'is_driver', 'has_license', 'electrical_experience', 'crafts', 'uniform_size'].includes(f) ? 'e_choose' : f === 'craft_other' ? 'e_craft_other' : 'e_required');
         }
         if (d.name && !/^(?=.*[\u0621-\u064a])[^A-Za-z]{3,}$/.test(d.name)) errors.name = t('e_name');
         if (d.name_en && !/^[A-Za-z][A-Za-z .'-]{2,}$/.test(d.name_en)) errors.name_en = t('e_name_en');
@@ -742,6 +781,7 @@
         if (d.phone && !/^\+?\d{9,15}$/.test(d.phone)) errors.phone = t('e_phone');
         if (d.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) errors.email = t('e_email');
         for (const f of DATES) if (d[f] && (d[f] < '2000-01-01' || d[f] > '2100-12-31')) errors[f] = t('e_year');
+        if (d.craft_other && d.craft_other.length < 2) errors.craft_other = t('e_craft_other');
         if (d.shoe_size && !/^\d{2}([.]5)?$/.test(d.shoe_size)) errors.shoe_size = t('e_shoe');
         return errors;
     }

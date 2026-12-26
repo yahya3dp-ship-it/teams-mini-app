@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- شاشة التوظيف (المحاسب ومسؤول التسكين) | الإصدار v2.3 | 2026-12-26 -->
+<!-- شاشة التوظيف (المدير والمحاسب ومسؤول التسكين) | الإصدار v2.4 | 2026-12-26 -->
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
@@ -95,7 +95,7 @@
         <div id="rows"></div>
     </section>
     <section id="detail" hidden></section>
-    <footer>v2.3</footer>
+    <footer>v2.4</footer>
 </main>
 <dialog id="viewer"><img alt="الصورة بالحجم الكامل"><button type="button" class="plain">إغلاق</button></dialog>
 
@@ -182,16 +182,21 @@
     // لكل دور شاشته. قاعدة البيانات نفسها تحجب عن كل دور بيانات الآخر، لا الصفحة وحدها
     const ROLES = {
         accountant: { name: 'المحاسب', tabs: [['new', 'جديدة'], ['accepted', 'مقبولة'], ['rejected', 'مرفوضة']] },
-        housing: { name: 'مسؤول التسكين', tabs: [['tasks', 'قيد التجهيز'], ['done', 'مكتملة']] }
+        housing: { name: 'مسؤول التسكين', tabs: [['tasks', 'قيد التجهيز'], ['done', 'مكتملة']] },
+        manager: { name: 'المدير', tabs: [['new', 'جديدة'], ['tasks', 'قيد التجهيز'], ['done', 'مكتملة'], ['rejected', 'مرفوضة']] }
     };
     const TASKS = 5;
     let roles = [], role = null, tab = null, requests = [], housings = [], supervisors = [];
     const doneCount = o => [o.housing_id, o.bed_confirmed, o.safety_uniform, o.safety_shoes, o.supervisor_code].filter(Boolean).length;
-    const tabOf = r => role === 'accountant' ? r.status : doneCount(r) === TASKS ? 'done' : 'tasks';
+    const tabOf = r => role === 'accountant' || role === 'manager' && r.status !== 'accepted' ? r.status : doneCount(r) === TASKS ? 'done' : 'tasks';
 
     async function load() {
         if (role === 'accountant') {
             requests = await select('worker_requests?select=*&order=created_at.asc');
+        } else if (role === 'manager') {
+            const [all, tasks] = await Promise.all([select('worker_requests?select=*&order=created_at.asc'), call('manager_tasks')]);
+            const byId = new Map(tasks.map(x => [x.id, x]));
+            requests = all.map(r => ({ ...r, ...byId.get(r.id) }));
         } else {
             [requests, supervisors, housings] = await Promise.all([
                 call('housing_queue'), call('list_supervisors'), select('housings?select=id,name&order=name.asc')]);
@@ -241,7 +246,7 @@
             el('span', {}, r.name, el('small', { textContent: `${r.nationality || ''} · ${role === 'housing' ? 'تاريخ القبول: ' + time(r.accepted_at) : 'تاريخ الطلب: ' + time(r.created_at)}` }),
                 r.iqama_end ? el('small', {}, 'الإقامة: ', iqamaDays(r.iqama_end)) : null),
             r.employee_code ? el('span', { className: 'tag' }, el('span', { className: 'code', textContent: r.employee_code }),
-                role === 'housing' ? ` · ${doneCount(r)} من ${TASKS}` : null) : null));
+                role !== 'accountant' ? ` · ${doneCount(r)} من ${TASKS}` : null) : null));
         $('rows').replaceChildren(...rows.length ? rows : [el('p', { className: 'empty', textContent: 'لا توجد طلبات هنا.' })],
             el('button', { type: 'button', className: 'plain wide', textContent: 'تحديث', onclick: e => run(e.target, async () => { await load(); showList(); }) }));
     }
@@ -266,14 +271,19 @@
     }
     $('viewer').querySelector('button').onclick = () => $('viewer').close();
 
+    const factList = facts => el('dl', {}, ...facts.map(([k, v, ltr, more]) => el('div', {}, el('dt', { textContent: k }),
+        el('dd', {}, el('span', { className: ltr ? 'code' : '', textContent: v || '—' }), more && el('div', {}, more)))));
+    const crafts = r => (r.crafts || []).map(c => c === 'غير ذلك' && r.craft_other ? r.craft_other : c).join('، ');
+
     function showDetail(id) {
         const r = requests.find(x => x.id === id);
         show('detail');
-        const accountant = role === 'accountant';
-        const facts = accountant ? [['الاسم بالعربية', r.name], ['الاسم بالإنجليزية', r.name_en], ['الجنسية', r.nationality], ['رقم الجوال', r.phone, true],
+        const accountant = role === 'accountant', manager = role === 'manager';
+        const facts = accountant || manager ? [['الاسم بالعربية', r.name], ['الاسم بالإنجليزية', r.name_en], ['الجنسية', r.nationality], ['رقم الجوال', r.phone, true],
             ['البريد الإلكتروني', r.email, true], ['المؤهل', r.qualification],
             ['رقم الإقامة', r.iqama_no, true], ['نهاية الإقامة', date(r.iqama_end), false, iqamaDays(r.iqama_end)], ['مهنة الإقامة', r.iqama_profession],
             ['نهاية جواز السفر', date(r.passport_end)], ['موعد الوصول', date(r.arrival_date)], ['هل يعرف القيادة؟', r.is_driver], ['هل لديه رخصة قيادة؟', r.has_license],
+            ['هل عمل في أعمال الكهرباء سابقًا؟', r.electrical_experience], ['الحِرَف الأخرى التي يتقنها', crafts(r)],
             ['مقاس زي السلامة', r.uniform_size], ['مقاس الحذاء', r.shoe_size]]
             : [['الاسم بالعربية', r.name], ['الاسم بالإنجليزية', r.name_en], ['الجنسية', r.nationality], ['رقم الجوال', r.phone, true],
             ['موعد الوصول', date(r.arrival_date)], ['مقاس زي السلامة', r.uniform_size], ['مقاس الحذاء', r.shoe_size]];
@@ -282,18 +292,34 @@
             el('p', {}),
             el('div', { className: 'card row' }, el('h2', { textContent: r.name }),
                 r.employee_code ? el('span', { className: 'tag code', textContent: r.employee_code }) : null),
-            accountant ? null : tasksCard(r),
+            role === 'housing' ? tasksCard(r) : null,
+            manager && r.status === 'accepted' ? managerCard(r) : null,
             accountant && r.status === 'accepted' ? acceptedCard(r) : null,
             r.status === 'rejected' ? el('p', { className: 'notice bad', textContent: 'الطلب مرفوض. ' + (r.reject_reason ? 'السبب: ' + r.reject_reason : 'لم يُذكر سبب.') }) : null,
             el('div', { className: 'card' }, el('h3', { textContent: 'البيانات' }),
-                el('dl', {}, ...facts.map(([k, v, ltr, more]) => el('div', {}, el('dt', { textContent: k }), el('dd', {}, el('span', { className: ltr ? 'code' : '', textContent: v || '—' }), more && el('div', {}, more)))))),
-            accountant ? el('div', { className: 'card' }, el('h3', { textContent: 'الصور' }),
+                factList(facts)),
+            accountant || manager ? el('div', { className: 'card' }, el('h3', { textContent: 'الصور' }),
                 el('div', { className: 'photos' }, photo('الإقامة', r.iqama_photo), photo('جواز السفر', r.passport_photo),
                     r.license_photo ? photo('رخصة القيادة', r.license_photo) : null,
                     r.qualification_photo ? photo('المؤهل', r.qualification_photo) : null)) : null,
             ...(accountant && r.status === 'new' ? decisionCards(r) : [])
         ].filter(Boolean));
         scrollTo(0, 0);
+    }
+
+    // ===== المدير =====
+    // اطلاع فقط: كل ما سجّله المحاسب ومسؤول التسكين، دون تعديل
+    function managerCard(r) {
+        const yes = v => v == null ? '' : v ? 'نعم' : 'لا';
+        const received = (v, on) => yes(v) + (v && on ? ` (${date(on)})` : '');
+        return el('div', {},
+            el('div', { className: 'card' }, el('h3', { textContent: 'بيانات المحاسب' }), factList([
+                ['الراتب (ريال)', r.salary == null ? '' : String(r.salary)], ['نوع الكفالة', { A: 'على الكفالة (A)', O: 'كفالة خارجية (O)' }[r.sponsorship]],
+                ['هل عليه مديونيات؟', yes(r.has_debt)], ...(r.has_debt ? [['مبلغ المديونية (ريال)', String(r.debt_amount ?? '')], ['سبب المديونية', r.debt_reason]] : []),
+                ['هل وقّع مباشرة العمل؟', yes(r.start_signed)], ['تاريخ القبول', time(r.accepted_at)], ['ملاحظات المحاسب', r.accountant_notes]])),
+            el('div', { className: 'card' }, el('h3', { textContent: `السكن والمهام (${doneCount(r)} من ${TASKS})` }), factList([
+                ['السكن', r.housing_name], ['تأكيد وجود سرير', yes(r.bed_confirmed)], ['المشرف', r.supervisor_name || r.supervisor_code],
+                ['استلام زي السلامة', received(r.safety_uniform, r.uniform_issued_on)], ['استلام حذاء السلامة', received(r.safety_shoes, r.shoes_issued_on)]])));
     }
 
     // ===== المحاسب =====
@@ -438,7 +464,7 @@
     async function open() {
         try {
             roles = await call('my_roles');
-            if (!roles.length) throw new Error('لم يُحدَّد دور لهذا الحساب بعد (محاسب أو مسؤول تسكين).' );
+            if (!roles.length) throw new Error('لم يُحدَّد دور لهذا الحساب بعد (مدير أو محاسب أو مسؤول تسكين).');
             await setRole(roles[0]);
         } catch (e) {
             setSession(null);
