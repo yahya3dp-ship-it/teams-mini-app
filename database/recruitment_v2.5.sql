@@ -1,11 +1,14 @@
 -- ============================================================
--- التوظيف: المحاسب ثم مسؤول التسكين  |  recruitment  |  الإصدار v2.4  |  2026-12-26
--- يحل محل v2.3 وما قبله، ويعمل سواء شُغّل إصدار سابق أم لا (بعد worker_requests_v1.1.sql). الأدوار المحددة سابقًا تبقى كما هي.
+-- التوظيف: المحاسب ثم مسؤول التسكين  |  recruitment  |  الإصدار v2.5  |  2026-12-26
+-- يحل محل v2.4 وما قبله، ويعمل سواء شُغّل إصدار سابق أم لا (بعد worker_requests_v1.1.sql). الأدوار المحددة سابقًا تبقى كما هي.
 -- لا تُشغّل worker_requests_v1.1.sql بعد هذا الملف. وإن حدث ذلك فأعد تشغيل هذا الملف بعده.
+--
+-- الجديد في v2.5 عن v2.4:
+--   * المدير ينفّذ كل عمليات المحاسب ومسؤول التسكين، ويعدّل بيانات الطلب، ويحذف الطلبات نهائيًا مع صورها.
 --
 -- الجديد في v2.4 عن v2.3:
 --   * سؤالان للعامل: هل عمل في أعمال الكهرباء سابقًا؟ وهل يتقن حرفة أخرى؟ يراهما المحاسب والمدير، ويُنقلان إلى جدول العمال عند القبول.
---   * دور المدير: يطّلع على كل البيانات (الطلبات بكل حالاتها، والراتب والمديونيات والملاحظات والصور والسكن والعهدة)، ولا يعدّل شيئًا.
+--   * دور المدير: يطّلع على كل البيانات (الطلبات بكل حالاتها، والراتب والمديونيات والملاحظات والصور والسكن والعهدة).
 --
 -- الجديد في v2.3 عن v2.2:
 --   * كل الرسائل والأوصاف بالعربية الفصيحة. لا تغيير في القيم المسجلة ولا في الصلاحيات.
@@ -87,7 +90,7 @@ $$;
 create or replace function private.require_role(p_role text) returns void
 language plpgsql stable set search_path = '' as $$
 begin
-  if not private.has_role(p_role) then
+  if not (private.has_role(p_role) or private.has_role('manager')) then -- المدير فوق الدورين
     raise exception 'لا يملك هذا الحساب صلاحية %.', case p_role when 'accountant' then 'محاسب' when 'manager' then 'مدير' else 'مسؤول تسكين' end
       using errcode = '42501';
   end if;
@@ -335,7 +338,7 @@ create policy worker_requests_manager_read on public.worker_requests
   for select to authenticated using ((select private.has_role('manager')));
 drop policy if exists housings_housing_read on public.housings;
 create policy housings_housing_read on public.housings
-  for select to authenticated using ((select private.has_role('housing')));
+  for select to authenticated using ((select private.has_role('housing')) or (select private.has_role('manager')));
 drop policy if exists worker_documents_accountant_read on storage.objects;
 create policy worker_documents_accountant_read on storage.objects
   for select to authenticated
@@ -565,22 +568,152 @@ begin
   return query select s.code::text, s.name::text from public.supervisors s order by s.name;
 end $$;
 
--- شاشة المدير: السكن والمهام والعهدة لكل موظف مقبول (قراءة فقط). وبقية البيانات يقرؤها من worker_requests مباشرة
-create or replace function public.manager_tasks() returns table (
-  id uuid, housing_name text, housing_id bigint, bed_confirmed boolean, safety_uniform boolean, safety_shoes boolean,
-  supervisor_code text, supervisor_name text, uniform_issued_on date, shoes_issued_on date)
+-- عمليات المدير
+-- السكن والمهام والعهدة لكل موظف مقبول. وبقية البيانات يقرؤها من worker_requests مباشرة
+drop function if exists public.manager_tasks();
+create function public.manager_tasks() returns table (
+  id uuid, housing_id bigint, bed_confirmed boolean, safety_uniform boolean, safety_shoes boolean,
+  supervisor_code text, uniform_issued_on date, shoes_issued_on date)
 language plpgsql stable security definer set search_path = '' as $$
 begin
   perform private.require_role('manager');
   return query
-    select o.request_id, h.name, o.housing_id, o.bed_confirmed, o.safety_uniform, o.safety_shoes,
-           o.supervisor_code, (select s.name::text from public.supervisors s where s.code::text = o.supervisor_code limit 1),
+    select o.request_id, o.housing_id, o.bed_confirmed, o.safety_uniform, o.safety_shoes, o.supervisor_code,
            (select i.issued_on from public.worker_issues i
              where i.request_id = o.request_id and i.item = 'زي السلامة' and i.cancelled_at is null),
            (select i.issued_on from public.worker_issues i
              where i.request_id = o.request_id and i.item = 'حذاء السلامة' and i.cancelled_at is null)
-      from public.worker_onboarding o left join public.housings h on h.id = o.housing_id;
+      from public.worker_onboarding o;
 end $$;
+
+-- تعديل البيانات التي كتبها العامل. ويُحدَّث جدول العمال معها، إلا الحقل الذي عُدّل هناك يدويًا
+create or replace function public.update_worker_request(p_id uuid, p_data jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  o public.worker_requests;
+  n public.worker_requests;
+begin
+  perform private.require_role('manager');
+  select * into o from public.worker_requests where id = p_id for update;
+  if not found then
+    raise exception 'هذا الطلب غير موجود. حدّث الصفحة.';
+  end if;
+  begin
+    n := jsonb_populate_record(o, (select coalesce(jsonb_object_agg(d.key, d.value), '{}'::jsonb) from jsonb_each(p_data) d
+      where d.key in ('name', 'name_en', 'nationality', 'phone', 'email', 'qualification', 'iqama_no', 'iqama_end', 'iqama_profession', 'passport_end', 'arrival_date', 'is_driver', 'has_license', 'electrical_experience', 'crafts', 'craft_other', 'shoe_size', 'uniform_size')));
+    if not coalesce(n.electrical_experience in ('نعم', 'لا'), true)
+       or not coalesce(n.crafts = array['لا يوجد'] or (cardinality(n.crafts) between 1 and 8
+            and n.crafts <@ array['حداد لحام', 'حداد مسلح', 'نجار مسلح', 'نجار أبواب', 'بناء', 'مبلط', 'دهان', 'غير ذلك']), true)
+       or coalesce('غير ذلك' = any (n.crafts), false) <> (n.craft_other is not null)
+       or coalesce(char_length(n.craft_other), 2) not between 2 and 100 then
+      raise check_violation;
+    end if;
+    if o.status = 'accepted' and exists (select 1 from public.workers w
+         where w.iqama_no = n.iqama_no and w.code is distinct from o.employee_code) then
+      raise exception 'رقم الإقامة هذا مسجّل لعامل آخر. لم يُحفظ التعديل.';
+    end if;
+    update public.worker_requests set name = n.name, name_en = n.name_en, nationality = n.nationality, phone = n.phone, email = n.email, qualification = n.qualification, iqama_no = n.iqama_no, iqama_end = n.iqama_end, iqama_profession = n.iqama_profession, passport_end = n.passport_end, arrival_date = n.arrival_date, is_driver = n.is_driver, has_license = n.has_license, electrical_experience = n.electrical_experience, crafts = n.crafts, craft_other = n.craft_other, shoe_size = n.shoe_size, uniform_size = n.uniform_size
+     where id = p_id;
+    update public.workers w set
+         name = case when w.name is not distinct from o.name then n.name else w.name end,
+         name_en = case when w.name_en is not distinct from o.name_en then n.name_en else w.name_en end,
+         nationality = case when w.nationality is not distinct from o.nationality then n.nationality else w.nationality end,
+         phone = case when w.phone is not distinct from o.phone then n.phone else w.phone end,
+         email = case when w.email is not distinct from o.email then n.email else w.email end,
+         qualification = case when w.qualification is not distinct from o.qualification then n.qualification else w.qualification end,
+         iqama_no = case when w.iqama_no is not distinct from o.iqama_no then n.iqama_no else w.iqama_no end,
+         iqama_end = case when w.iqama_end is not distinct from o.iqama_end then n.iqama_end else w.iqama_end end,
+         iqama_profession = case when w.iqama_profession is not distinct from o.iqama_profession then n.iqama_profession else w.iqama_profession end,
+         passport_end = case when w.passport_end is not distinct from o.passport_end then n.passport_end else w.passport_end end,
+         arrival_date = case when w.arrival_date is not distinct from o.arrival_date then n.arrival_date else w.arrival_date end,
+         is_driver = case when w.is_driver is not distinct from o.is_driver then n.is_driver else w.is_driver end,
+         has_license = case when w.has_license is not distinct from o.has_license then n.has_license else w.has_license end,
+         electrical_experience = case when w.electrical_experience is not distinct from o.electrical_experience then n.electrical_experience else w.electrical_experience end,
+         crafts = case when w.crafts is not distinct from o.crafts then n.crafts else w.crafts end,
+         craft_other = case when w.craft_other is not distinct from o.craft_other then n.craft_other else w.craft_other end,
+         shoe_size = case when w.shoe_size is not distinct from o.shoe_size then n.shoe_size else w.shoe_size end,
+         uniform_size = case when w.uniform_size is not distinct from o.uniform_size then n.uniform_size else w.uniform_size end
+     where w.code = o.employee_code;
+  exception when check_violation or not_null_violation or invalid_datetime_format or datetime_field_overflow then
+    raise exception 'بعض البيانات ناقصة أو صيغتها غير صحيحة. لم يُحفظ التعديل.';
+  end;
+end $$;
+
+-- حذف الطلب نهائيًا. الطلب المقبول يُحذف معه سجل العامل ومهامه وعهدته، بشرط كتابة رقمه الوظيفي للتأكيد.
+-- إذا كان العامل مستخدمًا في جدول آخر (كالتوزيع اليومي) يُرفض الحذف ولا يتغير شيء.
+-- لا تُحذف الصور من SQL: تُسجَّل هنا، وتحذفها الصفحة عبر Storage، وتعيد المحاولة إن تعذّر ذلك.
+create table if not exists private.pending_photo_deletions (
+  file       text primary key,
+  created_at timestamptz not null default now()
+);
+
+create or replace function public.delete_worker_request(p_id uuid, p_employee_code text default null) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  r      public.worker_requests;
+  t      record;
+  v_used boolean;
+begin
+  perform private.require_role('manager');
+  select * into r from public.worker_requests where id = p_id for update;
+  if not found then
+    raise exception 'هذا الطلب غير موجود. حدّث الصفحة.';
+  end if;
+
+  if r.employee_code is not null then
+    if btrim(p_employee_code) is distinct from r.employee_code then
+      raise exception 'الرقم الوظيفي المكتوب لا يطابق رقم هذا الموظف. لم يُحذف شيء.';
+    end if;
+    if exists (select 1 from public.workers w where w.code = r.employee_code and w.iqama_photo is distinct from r.iqama_photo) then
+      raise exception 'سجل العامل % لا يطابق هذا الطلب. راجع جدول العمال. لم يُحذف شيء.', r.employee_code;
+    end if;
+    for t in
+      select c.conrelid::regclass as tbl, a.attname as col
+        from pg_catalog.pg_constraint c join pg_catalog.pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
+       where c.contype = 'f' and c.confrelid = 'public.workers'::regclass and c.conrelid <> 'public.worker_issues'::regclass
+         and (select f.attname from pg_catalog.pg_attribute f where f.attrelid = c.confrelid and f.attnum = c.confkey[1]) = 'code'
+      union
+      select k.oid::regclass, a.attname
+        from pg_catalog.pg_class k join pg_catalog.pg_attribute a on a.attrelid = k.oid
+       where k.relnamespace = 'public'::regnamespace and k.relkind in ('r', 'p') and a.attname = 'worker_code' and not a.attisdropped
+         and k.oid <> 'public.worker_issues'::regclass
+    loop
+      execute format('select exists (select 1 from %s where %I::text = $1)', t.tbl, t.col) into v_used using r.employee_code;
+      if v_used then
+        raise exception 'لا يمكن الحذف: العامل % مستخدم في جدول %. لم يُحذف شيء.', r.employee_code, t.tbl;
+      end if;
+    end loop;
+    delete from public.worker_issues where worker_code = r.employee_code;
+  end if;
+
+  delete from public.worker_issues where request_id = p_id;
+  delete from public.worker_onboarding where request_id = p_id;
+  delete from public.worker_requests where id = p_id;
+  delete from public.workers where code = r.employee_code;
+  insert into private.pending_photo_deletions (file)
+  select f from unnest(array[r.iqama_photo, r.passport_photo, r.license_photo, r.qualification_photo]) f where f is not null
+  on conflict do nothing;
+end $$;
+
+-- صور الطلبات المحذوفة التي ما زالت موجودة في التخزين
+create or replace function public.pending_photo_deletions() returns text[]
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.require_role('manager');
+  delete from private.pending_photo_deletions p
+   where not exists (select 1 from storage.objects s where s.bucket_id = 'worker-documents' and s.name = p.file);
+  return (select coalesce(array_agg(p.file), '{}') from private.pending_photo_deletions p);
+end $$;
+
+-- يحذف المدير صور الطلبات المحذوفة فقط، ولا يستطيع حذف صور طلب قائم
+create or replace function private.can_delete_photo(p_file text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select private.has_role('manager') and exists (select 1 from private.pending_photo_deletions p where p.file = p_file);
+$$;
+drop policy if exists worker_documents_manager_delete on storage.objects;
+create policy worker_documents_manager_delete on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'worker-documents' and private.can_delete_photo(name));
 
 -- أدوار الحساب الحالي، لتعرض الصفحة الشاشة المناسبة
 create or replace function public.my_roles() returns text[]
@@ -634,14 +767,15 @@ $$;
 revoke all on all tables    in schema private from public, anon, authenticated;
 revoke all on all functions in schema private from public, anon, authenticated;
 grant usage on schema private to authenticated;
-grant execute on function private.has_role(text) to authenticated;
+grant execute on function private.has_role(text), private.can_delete_photo(text) to authenticated;
 do $$
 declare
   f regprocedure;
 begin
   for f in select p.oid::regprocedure from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in
     ('approve_worker_request', 'save_accountant_details', 'reject_worker_request', 'housing_queue',
-     'save_housing_tasks', 'add_housing', 'list_supervisors', 'my_roles', 'manager_tasks')
+     'save_housing_tasks', 'add_housing', 'list_supervisors', 'my_roles', 'manager_tasks',
+     'update_worker_request', 'delete_worker_request', 'pending_photo_deletions')
   loop
     execute format('revoke all on function %s from public, anon, authenticated', f);
     execute format('grant execute on function %s to authenticated', f);
@@ -655,10 +789,11 @@ notify pgrst, 'reload schema';
 -- 10) تقرير المراجعة (قراءة فقط)
 select * from (
   select 1 as "م", 'الرابط العام لا يستطيع استخدام أوامر الموظفين' as "البند",
-         case when count(*) = 9 and not bool_or(has_function_privilege('anon', p.oid, 'execute')) then 'سليم' else 'راجع' end as "الحالة"
+         case when count(*) = 12 and not bool_or(has_function_privilege('anon', p.oid, 'execute')) then 'سليم' else 'راجع' end as "الحالة"
   from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in
     ('approve_worker_request', 'save_accountant_details', 'reject_worker_request', 'housing_queue',
-     'save_housing_tasks', 'add_housing', 'list_supervisors', 'my_roles', 'manager_tasks')
+     'save_housing_tasks', 'add_housing', 'list_supervisors', 'my_roles', 'manager_tasks',
+     'update_worker_request', 'delete_worker_request', 'pending_photo_deletions')
   union all
   select 2, 'الرابط العام يرسل فقط، ولا يقرأ ولا يكتب في حقول المحاسب',
          case when has_any_column_privilege('anon', 'public.worker_requests', 'select')
