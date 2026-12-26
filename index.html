@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- تطبيق المشرف | الإصدار v1.2 | 2026-12-26 -->
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
@@ -16,20 +17,22 @@
                 extend: {
                     fontFamily: {
                         cairo: ['Cairo', 'sans-serif'],
+                    },
+                    // ألوان الهوية: الكحلي #214165 والأخضر #4e8866
+                    colors: {
+                        blue: { 50: '#eff3f8', 100: '#dce5ee', 200: '#b9cadc', 300: '#8ca7c2', 400: '#5a7fa3', 500: '#37608a', 600: '#214165', 700: '#1b3653', 800: '#152a41', 900: '#0f1e2f' },
+                        emerald: { 50: '#eff5f1', 100: '#dceae1', 200: '#bad5c4', 300: '#8fbba0', 400: '#68a080', 500: '#4e8866', 600: '#3f7254', 700: '#335d44', 800: '#284a36', 900: '#1b3325' }
                     }
                 }
             }
         }
     </script>
     <style>
-        /* التكيف التلقائي مع متغيرات ثيم تيليجرام مع ألوان افتراضية فاتحة ونظيفة */
+        /* ألوان الهوية ثابتة ولا تتبع مظهر تيليجرام: البطاقات فاتحة دائمًا، والمظهر الداكن كان يجعل الكتابة غير مقروءة */
         :root {
-            --app-bg: var(--tg-theme-bg-color, #f1f5f9);
-            --app-secondary-bg: var(--tg-theme-secondary-bg-color, #ffffff);
-            --app-text: var(--tg-theme-text-color, #0f172a);
-            --app-hint: var(--tg-theme-hint-color, #64748b);
-            --app-accent: var(--tg-theme-button-color, #2563eb);
-            --app-accent-text: var(--tg-theme-button-text-color, #ffffff);
+            color-scheme: light;
+            --app-bg: #f1f5f9;
+            --app-text: #0f172a;
         }
 
         body {
@@ -55,7 +58,7 @@
                 margin: 0 auto;
                 border-radius: 2rem;
                 box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25);
-                border: 6px solid #1e293b;
+                border: 6px solid #152a41;
                 overflow: hidden;
             }
         }
@@ -84,11 +87,11 @@
     <div class="app-shell w-full flex flex-col relative">
 
         <!-- الهيدر العلوي الثابت -->
-        <header class="sticky top-0 z-30 bg-gradient-to-l from-blue-700 to-blue-600 text-white px-4 pt-4 pb-3.5 shadow-md">
+        <header class="sticky top-0 z-30 bg-blue-600 border-b-4 border-emerald-500 text-white px-4 pt-4 pb-3.5 shadow-md">
             <div class="flex items-start justify-between gap-2">
                 <div>
                     <div class="flex items-center gap-2">
-                        <h1 class="text-lg font-extrabold tracking-tight" id="greeting-title">مرحباً، أ. أحمد سالم</h1>
+                        <h1 class="text-lg font-extrabold tracking-tight" id="greeting-title">مرحبًا، أ. أحمد سالم</h1>
                         <span class="font-mono text-[10px] font-bold bg-white/20 px-1.5 py-0.5 rounded-md">S01</span>
                     </div>
                     <div class="flex items-center gap-2 mt-1 text-xs text-blue-100">
@@ -143,12 +146,12 @@
                     <svg class="w-4 h-4 shrink-0 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                     </svg>
-                    <span>اضغط على حالة الحضور بجانب أي عامل لتغييرها فوراً.</span>
+                    <span>اضغط على حالة الحضور بجانب أي عامل لتغييرها فورًا.</span>
                 </div>
 
-                <!-- كروت الفرق -->
+                <!-- بطاقات الفرق -->
                 <div id="teams-list" class="space-y-3.5">
-                    <!-- يتم التوليد ديناميكياً -->
+                    <!-- تُنشأ تلقائيًا -->
                 </div>
             </section>
 
@@ -181,10 +184,10 @@
                         <div class="flex items-start justify-between">
                             <div>
                                 <div class="text-sm font-bold text-slate-800">تركيب (مثال)</div>
-                                <div class="text-[11px] text-blue-700 font-semibold">2 نقطة لكل مهمة • الهدف: 10 نقاط</div>
+                                <div class="text-[11px] text-blue-700 font-semibold">نقطتان لكل مهمة • الهدف: 10 نقاط</div>
                             </div>
                             <span id="task-points-badge" class="bg-blue-600 text-white text-xs font-extrabold px-2.5 py-1 rounded-lg">
-                                0 / 10 نقطة
+                                0 من 10 نقاط
                             </span>
                         </div>
                         <div class="flex items-center justify-between bg-white rounded-xl p-2 border border-blue-100">
@@ -194,7 +197,7 @@
                             </button>
                             <div class="text-center">
                                 <span id="task-done-count" class="text-2xl font-extrabold text-slate-800">0</span>
-                                <span class="text-xs text-slate-500 block">مهمة منجزة</span>
+                                <span class="text-xs text-slate-500 block">المهام المنجزة</span>
                             </div>
                             <button type="button" onclick="adjustTaskCount(1)"
                                     class="w-10 h-10 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-extrabold text-xl flex items-center justify-center transition">
@@ -208,7 +211,7 @@
                         <div>
                             <label class="block text-xs font-bold text-slate-700 mb-1">سبب التقصير <span class="text-slate-400 font-normal font-mono">(shortfall_reason)</span></label>
                             <input type="text" id="report-shortfall" oninput="updateReportField('shortfall_reason', this.value)"
-                                   placeholder="مثال: عميل غير موجود، تأخر مواد..."
+                                   placeholder="مثال: العميل غير موجود، تأخر المواد..."
                                    class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white">
                         </div>
                         <div>
@@ -252,7 +255,7 @@
                     </div>
                 </div>
 
-                <!-- كرت الصنف I001 -->
+                <!-- بطاقة الصنف I001 -->
                 <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/70 space-y-4">
                     <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                         <div>
@@ -281,7 +284,7 @@
 
                     <!-- المرتجع -->
                     <div class="space-y-1.5">
-                        <label class="block text-xs font-bold text-slate-700">المرتجع للمخزن <span class="text-slate-400 font-normal">(متر)</span></label>
+                        <label class="block text-xs font-bold text-slate-700">المرتجع إلى المخزن <span class="text-slate-400 font-normal">(متر)</span></label>
                         <div class="flex items-center gap-2">
                             <button type="button" onclick="adjustCustody('returned', -5)" class="w-11 h-11 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 active:scale-95 transition">-5</button>
                             <input type="number" id="custody-returned-input" min="0" oninput="setCustodyField('returned', this.value)"
@@ -292,7 +295,7 @@
 
                     <!-- مؤشر فرق العهدة الحي -->
                     <div id="custody-diff-box" class="rounded-xl p-3.5 text-center border transition-colors">
-                        <div class="text-xs font-semibold opacity-80">فرق العهدة (المصروف - المستهلك - المرتجع)</div>
+                        <div class="text-xs font-semibold opacity-80">فرق العهدة (المصروف − المستهلك − المرتجع)</div>
                         <div id="custody-diff-text" class="text-base font-extrabold mt-0.5">العهدة متطابقة ✅</div>
                     </div>
 
@@ -341,8 +344,8 @@
             <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl max-h-[82vh] flex flex-col overflow-hidden shadow-2xl animate-fade-up">
                 <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
                     <div>
-                        <h3 class="text-base font-extrabold text-slate-800">بيانات الإرسال (JSON Payload)</h3>
-                        <p class="text-[11px] text-slate-500">جاهزة لـ <span class="font-mono text-blue-600">tg.sendData()</span> أو Supabase</p>
+                        <h3 class="text-base font-extrabold text-slate-800">بيانات الإرسال (JSON)</h3>
+                        <p class="text-[11px] text-slate-500">جاهزة للإرسال عبر <span class="font-mono text-blue-600">tg.sendData()</span> أو إلى Supabase</p>
                     </div>
                     <button onclick="closeJsonModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-200 hover:text-slate-700 transition">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -358,7 +361,7 @@
                         نسخ JSON
                     </button>
                     <button onclick="sendToTelegramBot()" id="send-tg-btn" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold py-2.5 rounded-xl transition">
-                        إرسال للبوت
+                        إرسال إلى البوت
                     </button>
                 </div>
             </div>
@@ -382,10 +385,12 @@
             isInsideTelegram = true;
             tg.ready();
             tg.expand();
+            // شريط تيليجرام بلون الهوية (تتجاهله الإصدارات القديمة)
+            try { tg.setHeaderColor('#214165'); tg.setBackgroundColor('#f1f5f9'); } catch (e) {}
             const badge = document.getElementById('tg-status-badge');
-            badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-300"></span> متصل بـ Telegram`;
+            badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-300"></span> متصل بتيليجرام`;
             if (tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.first_name) {
-                document.getElementById('greeting-title').textContent = `مرحباً، ${tg.initDataUnsafe.user.first_name}`;
+                document.getElementById('greeting-title').textContent = `مرحبًا، ${tg.initDataUnsafe.user.first_name}`;
             }
         } else if (tg) {
             // في حالة المعاينة بالمتصفح مع وجود السكريبت
@@ -412,14 +417,14 @@
             'حاضر':  'bg-emerald-100 text-emerald-800 border-emerald-200',
             'غائب':  'bg-red-100 text-red-700 border-red-200',
             'إجازة': 'bg-amber-100 text-amber-800 border-amber-200',
-            'مرضي':  'bg-purple-100 text-purple-800 border-purple-200'
+            'مرضي':  'bg-blue-100 text-blue-800 border-blue-200'
         };
 
         const ROLE_STYLES = {
-            'سائق':  'bg-sky-100 text-sky-800',
-            'مستلم': 'bg-indigo-100 text-indigo-800',
+            'سائق':  'bg-blue-600 text-white',
+            'مستلم': 'bg-emerald-600 text-white',
             'فني':   'bg-blue-100 text-blue-800',
-            'مصدر':  'bg-teal-100 text-teal-800',
+            'مصدر':  'bg-emerald-100 text-emerald-800',
             'عامل':  'bg-slate-200 text-slate-700'
         };
 
@@ -456,7 +461,7 @@
 
         // بيانات التقارير اليومية لكل فرقة (team_reports + report_tasks)
         const reportsData = {
-            T01: { visited: true, done: 4, shortfall_reason: 'عميل غير موجود', safety_issues: '', theft_suspicion: '', client_issue: '' },
+            T01: { visited: true, done: 4, shortfall_reason: 'العميل غير موجود', safety_issues: '', theft_suspicion: '', client_issue: '' },
             T02: { visited: false, done: 0, shortfall_reason: '', safety_issues: '', theft_suspicion: '', client_issue: '' },
             T03: { visited: false, done: 0, shortfall_reason: '', safety_issues: '', theft_suspicion: '', client_issue: '' }
         };
@@ -615,7 +620,7 @@
 
             const points = rep.done * 2;
             document.getElementById('task-done-count').textContent = rep.done;
-            document.getElementById('task-points-badge').textContent = `${points} / 10 نقطة`;
+            document.getElementById('task-points-badge').textContent = `${points} من 10 نقاط`;
             document.getElementById('report-shortfall').value = rep.shortfall_reason;
             document.getElementById('report-safety').value = rep.safety_issues;
             document.getElementById('report-theft').value = rep.theft_suspicion;
@@ -660,7 +665,7 @@
                 text.textContent = 'العهدة متطابقة ✅';
             } else {
                 box.className = 'rounded-xl p-3.5 text-center border bg-amber-50 border-amber-300 text-amber-800 transition-colors';
-                text.textContent = `يوجد فرق: ${diff} متر ⚠️`;
+                text.textContent = `يوجد فرق: \u2066${diff}\u2069 (متر) ⚠️`;
             }
         }
 
@@ -744,7 +749,7 @@
                 triggerHaptic('success');
                 showToast('تم نسخ JSON بنجاح 📋');
             } catch (e) {
-                showToast('تعذر النسخ تلقائياً');
+                showToast('تعذّر النسخ تلقائيًا');
             }
             document.body.removeChild(ta);
         }
@@ -755,7 +760,7 @@
                 tg.sendData(payload);
             } else {
                 triggerHaptic('success');
-                showToast('معاينة: سيتم استدعاء tg.sendData() داخل تيليجرام');
+                showToast('معاينة: يعمل الإرسال داخل تيليجرام فقط');
                 closeJsonModal();
             }
         }
