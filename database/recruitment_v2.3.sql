@@ -1,39 +1,42 @@
 -- ============================================================
--- التوظيف: المحاسب ثم مسؤول التسكين  |  recruitment  |  الإصدار v2.2  |  2026-12-24
--- بدل v2.1، ويشتغل سواء أي إصدار قبله اتشغل أو لأ (بعد worker_requests_v1.1.sql). الأدوار اللي اتحددت بتفضل.
--- بعد الملف ده ماتشغلش worker_requests_v1.1.sql تاني. لو حصل، شغل الملف ده وراه.
+-- التوظيف: المحاسب ثم مسؤول التسكين  |  recruitment  |  الإصدار v2.3  |  2026-12-26
+-- يحل محل v2.2 و v2.1، ويعمل سواء شُغّل إصدار سابق أم لا (بعد worker_requests_v1.1.sql). الأدوار المحددة سابقًا تبقى كما هي.
+-- لا تُشغّل worker_requests_v1.1.sql بعد هذا الملف. وإن حدث ذلك فأعد تشغيل هذا الملف بعده.
 --
--- الجديد عن v2.1:
---   * صورة رخصة القيادة: للمحاسب بس، وبتتنقل لجدول العمال مع القبول. إجبارية في الفورم لو معاه رخصة.
+-- الجديد في v2.3 عن v2.2:
+--   * كل الرسائل والأوصاف بالعربية الفصيحة. لا تغيير في القيم المسجلة ولا في الصلاحيات.
+--
+-- الجديد في v2.2 عن v2.1:
+--   * صورة رخصة القيادة: يراها المحاسب فقط، وتُنقل إلى جدول العمال عند القبول. وهي إلزامية في النموذج لمن لديه رخصة.
 --   * مؤهلات جديدة: SSC, HSC, Diploma.
---   * الملف ده يتشغل قبل نشر الفورم v1.7. الفورم المنشور دلوقتي (v1.6) بيفضل شغال بعده.
+--   * يُشغّل هذا الملف قبل نشر النموذج v1.8. والنموذج المنشور حاليًا (v1.6) يظل يعمل بعده.
 --
 -- الجديد في v2.1 عن v2.0:
---   * المؤهل: Matric, FA, FSC, I Com, B Com, DAE, BS أو لا يوجد، ومعاه صورة المؤهل (للمحاسب بس).
---   * الزي والحذاء بيتسجلوا عهدة مستهلكة على الموظف: جدول worker_issues، سطر لكل صرف
---     (الموظف، الصنف، المقاس، التاريخ، مين صرف). الصرف الجديد سطر جديد، والقديم بيفضل في التاريخ.
---     مدة التبديل فاضية لحد ما تتحدد، مثال لـ 3 شهور:
+--   * المؤهل: Matric, FA, FSC, I Com, B Com, DAE, BS أو لا يوجد، ومعه صورة المؤهل (للمحاسب فقط).
+--   * يُسجَّل الزي والحذاء عهدة مستهلكة على الموظف في جدول worker_issues، بسطر لكل عملية صرف
+--     (الموظف، الصنف، المقاس، التاريخ، من صرف). كل صرف جديد سطر جديد، ويبقى القديم في السجل.
+--     مدة الاستبدال فارغة إلى أن تُحدَّد، مثال لثلاثة أشهر:
 --         update public.consumable_items set replace_after_months = 3 where name = 'زي السلامة';
---     الربط بالمستودع بعدين: عمود في consumable_items بيشاور على الصنف في جدول items.
---     الملف ده مابيلمسش items ولا stock_movements.
+--     الربط بالمستودع لاحقًا: عمود في consumable_items يشير إلى الصنف في جدول items.
+--     هذا الملف لا يعدّل items ولا stock_movements.
 --
 -- الجديد في v2.0 عن v1.1:
---   * الفورم: الإيميل والمؤهل.
---   * دورين بدل مسؤول واحد:
---     المحاسب: يقبل أو يرفض، ويحدد الراتب والمديونيات وتوقيع مباشرة العمل والملاحظات. القبول بيصدر الرقم الوظيفي.
---     مسؤول التسكين: يوصله الموظف بعد القبول بس، ويعين السكن والسرير والمشرف ويسلم الزي والحذاء.
---   * مسؤول التسكين مايقدرش يشوف الراتب أو المديونيات أو ملاحظات المحاسب أو رقم الإقامة أو الصور.
+--   * النموذج: البريد الإلكتروني والمؤهل.
+--   * دوران بدلًا من مسؤول واحد:
+--     المحاسب: يقبل أو يرفض، ويحدد الراتب والمديونيات وتوقيع مباشرة العمل والملاحظات. ويصدر الرقم الوظيفي عند القبول.
+--     مسؤول التسكين: يصله الموظف بعد القبول فقط، فيعيّن السكن والسرير والمشرف ويسلّم الزي والحذاء.
+--   * لا يستطيع مسؤول التسكين رؤية الراتب أو المديونيات أو ملاحظات المحاسب أو رقم الإقامة أو الصور.
 --
--- لازم بعد الملف ده تحدد دور كل حساب (الحساب القديم مابياخدش دور لوحده):
---     select private.add_staff('الإيميل', 'محاسب');
---     select private.add_staff('الإيميل', 'مسؤول تسكين');
--- نفس الحساب ينفع ياخد الدورين. وإلغاء دور:
---     select private.remove_staff('الإيميل', 'محاسب');
+-- يجب تحديد دور كل حساب جديد بعد هذا الملف (لا يحصل الحساب على دور تلقائيًا):
+--     select private.add_staff('البريد الإلكتروني', 'محاسب');
+--     select private.add_staff('البريد الإلكتروني', 'مسؤول تسكين');
+-- يمكن للحساب نفسه أن يأخذ الدورين. ولإلغاء دور:
+--     select private.remove_staff('البريد الإلكتروني', 'محاسب');
 --
--- الرقم الوظيفي زي ما هو: أكبر رقم + 1 وبعده حرف الكفالة. ولو محتاج تحدد آخر رقم:
+-- الرقم الوظيفي كما هو: أكبر رقم + 1 وبعده حرف الكفالة. ولتحديد آخر رقم:
 --     select private.set_last_employee_number(<آخر رقم>);
 --
--- * الطلبات والأرقام والمهام القديمة بتفضل زي ما هي. ينفع يتشغل أكتر من مرة، ولو حصل خطأ كل حاجة بترجع.
+-- * تبقى الطلبات والأرقام والمهام القديمة كما هي. يمكن تشغيل الملف أكثر من مرة، وإن حدث خطأ أُلغيت كل التعديلات.
 -- ============================================================
 
 begin;
@@ -42,16 +45,16 @@ do $$
 begin
   if not exists (select 1 from information_schema.columns
                  where table_schema = 'public' and table_name = 'worker_requests' and column_name = 'passport_photo') then
-    raise exception 'شغل worker_requests_v1.1.sql الأول. ماحصلش أي تعديل.';
+    raise exception 'شغّل worker_requests_v1.1.sql أولًا. لم يُجرَ أي تعديل.';
   end if;
   if (select count(*) from information_schema.columns
       where table_schema = 'public' and table_name = 'supervisors' and column_name in ('code', 'name')) <> 2 then
-    raise exception 'جدول supervisors مافيهوش code وname. ماحصلش أي تعديل.';
+    raise exception 'جدول supervisors لا يحتوي على العمودين code و name. لم يُجرَ أي تعديل.';
   end if;
 end $$;
 
 -- 1) الحسابات والأدوار، والترقيم
-create schema if not exists private; -- مش ظاهر للـ API
+create schema if not exists private; -- غير ظاهر لواجهة API
 revoke all on schema private from public;
 
 create table if not exists private.staff_roles (
@@ -63,7 +66,7 @@ create table if not exists private.staff_roles (
 
 create table if not exists private.employee_numbering (
   id       int primary key default 1 check (id = 1),
-  separate boolean not null default false, -- true = كل حرف ليه تسلسل
+  separate boolean not null default false, -- true = لكل حرف تسلسل مستقل
   last_a   bigint,
   last_o   bigint
 );
@@ -78,7 +81,7 @@ create or replace function private.require_role(p_role text) returns void
 language plpgsql stable set search_path = '' as $$
 begin
   if not private.has_role(p_role) then
-    raise exception 'الحساب ده مالوش صلاحية %.', case p_role when 'accountant' then 'محاسب' else 'مسؤول تسكين' end
+    raise exception 'لا يملك هذا الحساب صلاحية %.', case p_role when 'accountant' then 'محاسب' else 'مسؤول تسكين' end
       using errcode = '42501';
   end if;
 end $$;
@@ -102,8 +105,8 @@ alter table public.worker_requests drop constraint if exists worker_requests_sta
 alter table public.worker_requests add constraint worker_requests_status
   check (status in ('new', 'accepted', 'rejected') and sponsorship in ('A', 'O'));
 
--- الإيميل اختياري. اختيارات المؤهل بتتراجع وقت الإرسال (في سياسة الإرسال تحت)، علشان الطلبات القديمة
--- اللي فيها مؤهل بصيغة تانية تفضل سليمة وتتقبل عادي
+-- البريد الإلكتروني اختياري. تُراجَع خيارات المؤهل وقت الإرسال (في سياسة الإرسال أدناه)، لتبقى الطلبات القديمة
+-- التي تحمل مؤهلًا بصيغة أخرى سليمة ويمكن قبولها
 alter table public.worker_requests drop constraint if exists worker_requests_v2_fields;
 alter table public.worker_requests add constraint worker_requests_v2_fields check (
   (email is null or (char_length(email) <= 150 and email ~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$'))
@@ -112,9 +115,9 @@ alter table public.worker_requests add constraint worker_requests_v2_fields chec
 grant insert (email, qualification, qualification_photo, license_photo) on public.worker_requests to anon;
 
 
--- الفورم بيبعت مؤهل من القائمة، وصورته إجبارية إلا مع "لا يوجد".
--- صورة الرخصة ماتتبعتش غير مع "معاه رخصة".
--- المؤهل الفاضي، والرخصة من غير صورة، مسموحين علشان الفورم المنشور قبل كده يفضل شغال لحد النشر
+-- يرسل النموذج مؤهلًا من القائمة، وصورته إلزامية إلا مع "لا يوجد".
+-- لا تُرسل صورة الرخصة إلا إذا كانت لدى العامل رخصة.
+-- المؤهل الفارغ، والرخصة دون صورة، مسموح بهما ليظل النموذج المنشور سابقًا يعمل إلى حين النشر
 drop policy if exists worker_requests_submit_only on public.worker_requests;
 create policy worker_requests_submit_only on public.worker_requests
   for insert to anon
@@ -131,19 +134,19 @@ create policy worker_requests_submit_only on public.worker_requests
 
 comment on column public.worker_requests.qualification_photo is 'ملف صورة المؤهل في worker-documents';
 comment on column public.worker_requests.license_photo is 'ملف صورة رخصة القيادة في worker-documents';
-comment on column public.worker_requests.is_driver        is 'بيعرف يسوق؟ (نعم / لا)';
-comment on column public.worker_requests.email            is 'الإيميل (اختياري)';
+comment on column public.worker_requests.is_driver        is 'هل يعرف القيادة؟ (نعم / لا)';
+comment on column public.worker_requests.email            is 'البريد الإلكتروني (اختياري)';
 comment on column public.worker_requests.qualification    is 'المؤهل';
 comment on column public.worker_requests.status           is 'الحالة: new جديد، accepted مقبول، rejected مرفوض';
 comment on column public.worker_requests.sponsorship      is 'A على الكفالة، O كفالة خارجية';
 comment on column public.worker_requests.reject_reason    is 'سبب الرفض';
 comment on column public.worker_requests.decided_at       is 'وقت القبول أو الرفض';
-comment on column public.worker_requests.decided_by       is 'الحساب اللي قبل أو رفض';
-comment on column public.worker_requests.salary           is 'الراتب اللي حدده المحاسب';
+comment on column public.worker_requests.decided_by       is 'الحساب الذي قبل أو رفض';
+comment on column public.worker_requests.salary           is 'الراتب الذي حدده المحاسب';
 comment on column public.worker_requests.has_debt         is 'هل عليه مديونيات؟';
 comment on column public.worker_requests.debt_amount      is 'مبلغ المديونية';
 comment on column public.worker_requests.debt_reason      is 'سبب المديونية';
-comment on column public.worker_requests.start_signed     is 'هل وقع مباشرة العمل؟';
+comment on column public.worker_requests.start_signed     is 'هل وقّع مباشرة العمل؟';
 comment on column public.worker_requests.accountant_notes is 'ملاحظات المحاسب';
 
 -- 3) جدول العمال والسكن والمهام
@@ -159,11 +162,11 @@ alter table public.workers
   add column if not exists license_photo text;
 comment on column public.workers.license_photo is 'ملف صورة رخصة القيادة في worker-documents';
 comment on column public.workers.qualification_photo is 'ملف صورة المؤهل في worker-documents';
-comment on column public.workers.name_en        is 'الاسم بالإنجليزي';
-comment on column public.workers.passport_end   is 'نهاية الجواز';
+comment on column public.workers.name_en        is 'الاسم بالإنجليزية';
+comment on column public.workers.passport_end   is 'نهاية جواز السفر';
 comment on column public.workers.arrival_date   is 'موعد الوصول';
 comment on column public.workers.iqama_photo    is 'ملف صورة الإقامة في worker-documents';
-comment on column public.workers.passport_photo is 'ملف صورة الجواز في worker-documents';
+comment on column public.workers.passport_photo is 'ملف صورة جواز السفر في worker-documents';
 comment on column public.workers.debt_amount    is 'مبلغ المديونية';
 comment on column public.workers.debt_reason    is 'سبب المديونية';
 
@@ -185,7 +188,7 @@ create table if not exists public.worker_onboarding (
   updated_at        timestamptz not null default now(),
   updated_by        uuid
 );
--- الترقية من الإصدارات القديمة من غير ما تضيع أي علامة
+-- الترقية من الإصدارات القديمة دون فقدان أي علامة
 do $$
 begin
   -- v1.0: ملابس السلامة كانت مهمة واحدة
@@ -195,7 +198,7 @@ begin
     alter table public.worker_onboarding add column safety_shoes boolean not null default false;
     update public.worker_onboarding set safety_shoes = safety_uniform;
   end if;
-  -- v1.x: توقيع المباشرة كان في المهام، وبقى عند المحاسب
+  -- v1.x: كان توقيع المباشرة ضمن المهام، ثم انتقل إلى المحاسب
   if exists (select 1 from information_schema.columns where table_schema = 'public'
              and table_name = 'worker_onboarding' and column_name = 'start_signed') then
     update public.worker_requests r set start_signed = o.start_signed
@@ -209,12 +212,12 @@ comment on column public.worker_onboarding.housing_id      is 'السكن';
 comment on column public.worker_onboarding.bed_confirmed   is 'تأكيد وجود سرير';
 comment on column public.worker_onboarding.safety_uniform  is 'استلام زي السلامة';
 comment on column public.worker_onboarding.safety_shoes    is 'استلام حذاء السلامة';
-comment on column public.worker_onboarding.supervisor_code is 'كود المشرف';
+comment on column public.worker_onboarding.supervisor_code is 'رمز المشرف';
 
 -- العهدة المستهلكة: الأصناف، وسجل الصرف لكل موظف
 create table if not exists public.consumable_items (
   name                 text primary key,
-  replace_after_months int check (replace_after_months > 0) -- فاضي = لسه ماتحددش
+  replace_after_months int check (replace_after_months > 0) -- فارغ = لم تُحدَّد بعد
 );
 insert into public.consumable_items (name) values ('زي السلامة'), ('حذاء السلامة') on conflict do nothing;
 
@@ -230,23 +233,23 @@ create table if not exists public.worker_issues (
   cancelled_at timestamptz,
   cancelled_by uuid
 );
--- أول صرف لكل صنف مايتسجلش مرتين
+-- لا يُسجَّل أول صرف لكل صنف مرتين
 create unique index if not exists worker_issues_first_key on public.worker_issues (request_id, item) where cancelled_at is null;
 create index if not exists worker_issues_worker_idx on public.worker_issues (worker_code, item, issued_on);
 
 comment on table  public.consumable_items                      is 'أصناف العهدة المستهلكة';
-comment on column public.consumable_items.replace_after_months is 'التبديل كل كام شهر (فاضي = لسه ماتحددش)';
+comment on column public.consumable_items.replace_after_months is 'مدة الاستبدال بالأشهر (فارغ = لم تُحدَّد بعد)';
 comment on table  public.worker_issues              is 'سجل العهدة المستهلكة: سطر لكل صرف';
 comment on column public.worker_issues.worker_code  is 'الرقم الوظيفي';
 comment on column public.worker_issues.item         is 'الصنف';
 comment on column public.worker_issues.size         is 'المقاس';
 comment on column public.worker_issues.issued_on    is 'تاريخ الصرف';
-comment on column public.worker_issues.issued_by    is 'الحساب اللي صرف';
+comment on column public.worker_issues.issued_by    is 'الحساب الذي صرف';
 comment on column public.worker_issues.request_id   is 'طلب التوظيف (لأول صرف)';
-comment on column public.worker_issues.cancelled_at is 'وقت الإلغاء، لو العلامة اتشالت (السطر مابيتمسحش)';
-comment on column public.worker_issues.cancelled_by is 'الحساب اللي ألغى';
+comment on column public.worker_issues.cancelled_at is 'وقت الإلغاء إذا أُزيلت العلامة (لا يُحذف السطر)';
+comment on column public.worker_issues.cancelled_by is 'الحساب الذي ألغى';
 
--- اللي اتعلم عليه "استلم" قبل السجل ده بيتسجل مرة واحدة، بتاريخ آخر حفظ لمهامه
+-- ما وُضعت عليه علامة الاستلام قبل هذا السجل يُسجَّل مرة واحدة، بتاريخ آخر حفظ لمهامه
 insert into public.worker_issues (worker_code, item, size, issued_on, issued_by, request_id)
 select w.code, x.item, x.size, (o.updated_at at time zone 'Asia/Riyadh')::date, o.updated_by, r.id
   from public.worker_onboarding o
@@ -257,7 +260,34 @@ select w.code, x.item, x.size, (o.updated_at at time zone 'Asia/Riyadh')::date, 
  where x.received
    and not exists (select 1 from public.worker_issues i where i.request_id = r.id and i.item = x.item);
 
--- 4) القراءة: المحاسب يقرأ الطلبات والصور. مسؤول التسكين يقرأ من housing_queue بس (خانات محددة)
+-- أوصاف الأعمدة التي كُتبت في الملفات السابقة، بالعربية الفصيحة
+comment on table  public.worker_requests                  is 'طلبات نموذج الموظفين الجدد، بانتظار المراجعة';
+comment on column public.worker_requests.name             is 'الاسم بالعربية كما في الإقامة';
+comment on column public.worker_requests.name_en          is 'الاسم بالإنجليزية كما في الإقامة';
+comment on column public.worker_requests.passport_end     is 'نهاية جواز السفر';
+comment on column public.worker_requests.passport_photo   is 'ملف صورة جواز السفر في worker-documents';
+comment on column public.worker_requests.has_license      is 'هل لديه رخصة قيادة؟ (نعم / لا)';
+comment on column public.worker_requests.housing_location is 'موقع السكن (غير موجود في النموذج حاليًا)';
+do $$
+declare
+  c record;
+begin
+  for c in select * from (values
+      ('workers', 'is_driver', 'هل يعرف القيادة؟ (نعم / لا)'),
+      ('workers', 'has_license', 'هل لديه رخصة قيادة؟ (نعم / لا)'),
+      ('workers', 'email', 'البريد الإلكتروني'),
+      ('workers', 'qualification', 'المؤهل'),
+      ('workers', 'sceco_card_end', 'نهاية بطاقة سكيكو'),
+      ('vehicles', 'code', 'رمز المركبة (تلقائي إذا تُرك دون قيمة)'),
+      ('vehicles', 'make', 'الشركة المصنّعة'),
+      ('vehicles', 'vehicle_status_2', 'وضع المركبة (الحقل الثاني المكرر في القائمة)')) as t (tbl, col, txt)
+    join information_schema.columns i on i.table_schema = 'public' and i.table_name = t.tbl and i.column_name = t.col
+  loop
+    execute format('comment on column public.%I.%I is %L', c.tbl, c.col, c.txt);
+  end loop;
+end $$;
+
+-- 4) القراءة: المحاسب يقرأ الطلبات والصور. مسؤول التسكين يقرأ من housing_queue فقط (حقول محددة)
 alter table public.housings          enable row level security;
 alter table public.worker_onboarding enable row level security;
 alter table public.consumable_items  enable row level security;
@@ -281,7 +311,7 @@ create policy worker_documents_accountant_read on storage.objects
   for select to authenticated
   using (bucket_id = 'worker-documents' and (select private.has_role('accountant')));
 
--- 5) إلغاء أوامر الإصدارات القديمة (جدول recruitment_officers القديم بيفضل، بس مابيفتحش حاجة)
+-- 5) إلغاء أوامر الإصدارات القديمة (يبقى جدول recruitment_officers القديم، لكنه لا يمنح أي صلاحية)
 drop function if exists public.approve_worker_request(uuid, text);
 drop function if exists public.save_worker_onboarding(uuid, boolean, bigint, boolean, boolean, text);
 drop function if exists public.save_worker_onboarding(uuid, boolean, bigint, boolean, boolean, boolean, text);
@@ -291,8 +321,8 @@ drop function if exists private.require_officer();
 drop function if exists private.is_recruitment_officer();
 
 -- 6) عمليات المحاسب
--- بيانات المحاسب: بتتسجل مع القبول، وتتعدل بعده. جدول العمال بيتحدث معاها،
--- إلا لو الخانة اتعدلت هناك بإيد حد (زيادة راتب مثلاً) فبتفضل زي ما هي.
+-- بيانات المحاسب: تُسجَّل عند القبول، ويمكن تعديلها بعده. ويُحدَّث جدول العمال معها،
+-- إلا إذا عُدّل الحقل هناك يدويًا (زيادة راتب مثلًا) فيبقى كما هو.
 create or replace function private.set_accountant_details(
   p_id uuid, p_salary numeric, p_has_debt boolean, p_debt_amount numeric, p_debt_reason text,
   p_start_signed boolean, p_notes text) returns void
@@ -307,13 +337,13 @@ begin
     raise exception 'راجع الراتب.';
   end if;
   if p_has_debt is null then
-    raise exception 'حدد هل عليه مديونيات.';
+    raise exception 'حدّد هل على العامل مديونيات.';
   end if;
   if p_has_debt and (p_debt_amount is null or p_debt_amount <= 0 or p_debt_amount > 10000000) then
     raise exception 'اكتب مبلغ المديونية.';
   end if;
   if p_start_signed is null then
-    raise exception 'حدد هل العامل وقع مباشرة العمل.';
+    raise exception 'حدّد هل وقّع العامل مباشرة العمل.';
   end if;
 
   select * into o from public.worker_requests where id = p_id for update;
@@ -329,7 +359,7 @@ begin
    where w.code = o.employee_code;
 end $$;
 
--- القبول: بياخد الرقم التالي، ويضيف العامل، ويبعته لمسؤول التسكين
+-- القبول: يأخذ الرقم التالي، ويضيف العامل، ويرسله إلى مسؤول التسكين
 create or replace function public.approve_worker_request(
   p_id uuid, p_sponsorship text, p_salary numeric, p_has_debt boolean, p_debt_amount numeric,
   p_debt_reason text, p_start_signed boolean, p_notes text) returns text
@@ -342,17 +372,17 @@ declare
 begin
   perform private.require_role('accountant');
   if p_sponsorship is null or p_sponsorship not in ('A', 'O') then
-    raise exception 'اختار نوع الكفالة.';
+    raise exception 'اختر نوع الكفالة.';
   end if;
 
-  -- القفل ده بيخلي القبول واحد واحد، فمستحيل اتنين ياخدوا نفس الرقم
+  -- يجعل هذا القفل القبول واحدًا تلو الآخر، فلا يمكن أن يحصل اثنان على الرقم نفسه
   select * into n from private.employee_numbering where id = 1 for update;
   select * into r from public.worker_requests where id = p_id for update;
   if not found or r.status <> 'new' then
-    raise exception 'الطلب ده اتراجع قبل كده. حدّث الصفحة.';
+    raise exception 'سبقت مراجعة هذا الطلب. حدّث الصفحة.';
   end if;
   if exists (select 1 from public.workers w where w.iqama_no = r.iqama_no) then
-    raise exception 'رقم الإقامة ده موجود في جدول العمال. الطلب ماتقبلش.';
+    raise exception 'رقم الإقامة هذا موجود في جدول العمال. لم يُقبل الطلب.';
   end if;
 
   select greatest(
@@ -362,7 +392,7 @@ begin
             where w.code ~ '^[0-9]{1,15}-[AO]$' and (not n.separate or right(w.code, 1) = p_sponsorship)))
     into last_n;
   if last_n is null then
-    raise exception 'لازم يتحدد آخر رقم وظيفي قبل أول قبول.';
+    raise exception 'يجب تحديد آخر رقم وظيفي قبل أول قبول.';
   end if;
   v_code := (last_n + 1) || '-' || p_sponsorship;
 
@@ -381,7 +411,7 @@ begin
   return v_code;
 end $$;
 
--- تعديل بيانات المحاسب بعد القبول (مثلاً العامل وقع المباشرة بعدها)
+-- تعديل بيانات المحاسب بعد القبول (مثلًا إذا وقّع العامل المباشرة لاحقًا)
 create or replace function public.save_accountant_details(
   p_id uuid, p_salary numeric, p_has_debt boolean, p_debt_amount numeric, p_debt_reason text,
   p_start_signed boolean, p_notes text) returns void
@@ -389,7 +419,7 @@ language plpgsql security definer set search_path = '' as $$
 begin
   perform private.require_role('accountant');
   if not exists (select 1 from public.worker_requests r where r.id = p_id and r.status = 'accepted') then
-    raise exception 'الطلب ده مش مقبول. حدّث الصفحة.';
+    raise exception 'هذا الطلب غير مقبول. حدّث الصفحة.';
   end if;
   perform private.set_accountant_details(p_id, p_salary, p_has_debt, p_debt_amount, p_debt_reason, p_start_signed, p_notes);
 end $$;
@@ -403,12 +433,12 @@ begin
          decided_at = now(), decided_by = auth.uid()
    where id = p_id and status = 'new';
   if not found then
-    raise exception 'الطلب ده اتراجع قبل كده. حدّث الصفحة.';
+    raise exception 'سبقت مراجعة هذا الطلب. حدّث الصفحة.';
   end if;
 end $$;
 
 -- 7) عمليات مسؤول التسكين
--- المقبولين بس، والخانات اللي محتاجها بس
+-- المقبولون فقط، والحقول التي يحتاج إليها فقط
 drop function if exists public.housing_queue();
 create function public.housing_queue() returns table (
   id uuid, employee_code text, name text, name_en text, nationality text, phone text, arrival_date date,
@@ -431,7 +461,7 @@ begin
      order by r.accepted_at;
 end $$;
 
--- تسجيل أول صرف عهدة أو إلغاؤه. الحفظ مرتين مابيكررش، وشيل العلامة بيلغي السطر من غير ما يمسحه
+-- تسجيل أول صرف عهدة أو إلغاؤه. الحفظ مرتين لا يكرر السطر، وإزالة العلامة تلغيه دون حذفه
 create or replace function private.set_first_issue(p_id uuid, p_item text, p_received boolean) returns void
 language plpgsql set search_path = '' as $$
 begin
@@ -446,7 +476,7 @@ begin
   end if;
 end $$;
 
--- السرير مايتأكدش من غير سكن
+-- لا يُؤكَّد السرير دون سكن
 create or replace function public.save_housing_tasks(
   p_id uuid, p_housing_id bigint, p_bed_confirmed boolean, p_safety_uniform boolean, p_safety_shoes boolean,
   p_supervisor_code text) returns void
@@ -454,11 +484,11 @@ language plpgsql security definer set search_path = '' as $$
 begin
   perform private.require_role('housing');
   if p_bed_confirmed and p_housing_id is null then
-    raise exception 'اختار السكن قبل تأكيد السرير.';
+    raise exception 'اختر السكن قبل تأكيد السرير.';
   end if;
   if p_supervisor_code is not null
      and not exists (select 1 from public.supervisors s where s.code::text = p_supervisor_code) then
-    raise exception 'المشرف ده مش موجود.';
+    raise exception 'هذا المشرف غير موجود.';
   end if;
   update public.worker_onboarding
      set housing_id = p_housing_id, bed_confirmed = coalesce(p_bed_confirmed, false),
@@ -466,7 +496,7 @@ begin
          supervisor_code = p_supervisor_code, updated_at = now(), updated_by = auth.uid()
    where request_id = p_id;
   if not found then
-    raise exception 'الموظف ده مالوش قائمة مهام.';
+    raise exception 'لا توجد قائمة مهام لهذا الموظف.';
   end if;
   perform private.set_first_issue(p_id, 'زي السلامة', coalesce(p_safety_uniform, false));
   perform private.set_first_issue(p_id, 'حذاء السلامة', coalesce(p_safety_shoes, false));
@@ -492,7 +522,7 @@ begin
   return v_id;
 end $$;
 
--- أسماء المشرفين بس، من غير فتح جدول المشرفين
+-- أسماء المشرفين فقط، دون فتح جدول المشرفين
 create or replace function public.list_supervisors() returns table (code text, name text)
 language plpgsql stable security definer set search_path = '' as $$
 begin
@@ -500,13 +530,13 @@ begin
   return query select s.code::text, s.name::text from public.supervisors s order by s.name;
 end $$;
 
--- أدوار الحساب اللي داخل، علشان الصفحة تعرض الشاشة المناسبة
+-- أدوار الحساب الحالي، لتعرض الصفحة الشاشة المناسبة
 create or replace function public.my_roles() returns text[]
 language sql stable security definer set search_path = '' as $$
   select coalesce(array_agg(s.role order by s.role), '{}') from private.staff_roles s where s.user_id = (select auth.uid());
 $$;
 
--- 8) أوامر الإعداد (من SQL Editor بس)
+-- 8) أوامر الإعداد (من SQL Editor فقط)
 create or replace function private.role_key(p_role text) returns text
 language plpgsql immutable set search_path = '' as $$
 begin
@@ -519,14 +549,14 @@ declare
   v_id uuid;
 begin
   if private.role_key(p_role) is null then
-    raise exception 'الدور لازم يكون: محاسب، أو: مسؤول تسكين.';
+    raise exception 'يجب أن يكون الدور: محاسب، أو: مسؤول تسكين.';
   end if;
   select u.id into v_id from auth.users u where lower(u.email) = lower(btrim(p_email));
   if v_id is null then
-    raise exception 'مفيش حساب بالإيميل ده. اعمله الأول من Authentication ثم Users.';
+    raise exception 'لا يوجد حساب بهذا البريد الإلكتروني. أنشئه أولًا من Authentication ثم Users.';
   end if;
   insert into private.staff_roles (user_id, role) values (v_id, private.role_key(p_role)) on conflict do nothing;
-  return 'تمام، الحساب بقى ' || btrim(p_role);
+  return 'تم. أصبح دور الحساب: ' || btrim(p_role);
 end $$;
 
 create or replace function private.remove_staff(p_email text, p_role text) returns text
@@ -534,21 +564,21 @@ language plpgsql set search_path = '' as $$
 begin
   delete from private.staff_roles s using auth.users u
    where u.id = s.user_id and lower(u.email) = lower(btrim(p_email)) and s.role = private.role_key(p_role);
-  return case when found then 'تمام، الدور اتلغى' else 'الحساب ده مالوش الدور ده' end;
+  return case when found then 'تم إلغاء الدور.' else 'لا يملك هذا الحساب هذا الدور.' end;
 end $$;
 
 create or replace function private.set_last_employee_number(p_last bigint) returns text
 language sql set search_path = '' as $$
   update private.employee_numbering set separate = false, last_a = p_last, last_o = p_last where id = 1
-  returning 'تمام، تسلسل واحد للحرفين';
+  returning 'تم. تسلسل واحد للحرفين.';
 $$;
 create or replace function private.set_last_employee_number(p_last_a bigint, p_last_o bigint) returns text
 language sql set search_path = '' as $$
   update private.employee_numbering set separate = true, last_a = p_last_a, last_o = p_last_o where id = 1
-  returning 'تمام، تسلسل لكل حرف';
+  returning 'تم. تسلسل مستقل لكل حرف.';
 $$;
 
--- 9) مين يقدر ينادي إيه (كل أمر بيتأكد من الدور جواه كمان)
+-- 9) صلاحيات استدعاء الأوامر (كل أمر يتحقق من الدور داخله أيضًا)
 revoke all on all tables    in schema private from public, anon, authenticated;
 revoke all on all functions in schema private from public, anon, authenticated;
 grant usage on schema private to authenticated;
@@ -572,13 +602,13 @@ notify pgrst, 'reload schema';
 
 -- 10) تقرير المراجعة (قراءة فقط)
 select * from (
-  select 1 as "م", 'اللينك العام مايقدرش يستخدم أوامر الموظفين' as "البند",
-         case when count(*) = 8 and not bool_or(has_function_privilege('anon', p.oid, 'execute')) then 'تمام' else 'راجع' end as "الحالة"
+  select 1 as "م", 'الرابط العام لا يستطيع استخدام أوامر الموظفين' as "البند",
+         case when count(*) = 8 and not bool_or(has_function_privilege('anon', p.oid, 'execute')) then 'سليم' else 'راجع' end as "الحالة"
   from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in
     ('approve_worker_request', 'save_accountant_details', 'reject_worker_request', 'housing_queue',
      'save_housing_tasks', 'add_housing', 'list_supervisors', 'my_roles')
   union all
-  select 2, 'اللينك العام يبعت بس، ومايقراش ولا يكتب في خانات المحاسب',
+  select 2, 'الرابط العام يرسل فقط، ولا يقرأ ولا يكتب في حقول المحاسب',
          case when has_any_column_privilege('anon', 'public.worker_requests', 'select')
                 or has_any_column_privilege('anon', 'public.worker_onboarding', 'select')
                 or has_any_column_privilege('anon', 'public.housings', 'select')
@@ -586,9 +616,9 @@ select * from (
                 or has_column_privilege('anon', 'public.worker_requests', 'salary', 'insert')
                 or not has_column_privilege('anon', 'public.worker_requests', 'qualification_photo', 'insert')
                 or not has_column_privilege('anon', 'public.worker_requests', 'license_photo', 'insert')
-              then 'راجع' else 'تمام' end
+              then 'راجع' else 'سليم' end
   union all
-  select 3, 'حماية RLS على الجداول', case when bool_and(relrowsecurity) then 'تمام' else 'راجع' end
+  select 3, 'حماية RLS على الجداول', case when bool_and(relrowsecurity) then 'سليم' else 'راجع' end
   from pg_class where oid in ('public.worker_requests'::regclass, 'public.worker_onboarding'::regclass,
                               'public.worker_issues'::regclass, 'public.consumable_items'::regclass,
                               'public.housings'::regclass, 'public.workers'::regclass, 'storage.objects'::regclass)
@@ -599,6 +629,6 @@ select * from (
   union all
   select 6, 'آخر رقم وظيفي',
          coalesce(greatest((select max(split_part(w.code, '-', 1)::bigint) from public.workers w where w.code ~ '^[0-9]{1,15}-[AO]$'),
-                           (select greatest(last_a, last_o) from private.employee_numbering))::text, 'لسه ماتحددش')
+                           (select greatest(last_a, last_o) from private.employee_numbering))::text, 'لم يُحدَّد بعد')
 ) report
 order by 1;
