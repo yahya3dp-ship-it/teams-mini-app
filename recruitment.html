@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- شاشة التوظيف (المدير والمحاسب ومسؤول التسكين) | الإصدار v2.6 | 2026-12-26 -->
+<!-- شاشة التوظيف (المدير والمحاسب ومسؤول التسكين) | الإصدار v2.7 | 2026-12-26 -->
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
@@ -105,7 +105,7 @@
         <div id="rows"></div>
     </section>
     <section id="detail" hidden></section>
-    <footer>v2.6</footer>
+    <footer>v2.7</footer>
 </main>
 <dialog id="viewer"><img alt="الصورة بالحجم الكامل"><button type="button" class="plain">إغلاق</button></dialog>
 
@@ -145,7 +145,7 @@
         'اسم سكن جديد': 'نئی رہائش کا نام', 'إضافة سكن': 'رہائش شامل کریں', 'تأكيد وجود سرير': 'بستر موجود ہونے کی تصدیق',
         'المشرف': 'سپروائزر', 'اختر المشرف': 'سپروائزر منتخب کریں',
         'استلام زي السلامة (مقاس {0})': 'حفاظتی لباس وصول کر لیا (سائز {0})', 'استلام حذاء السلامة (مقاس {0})': 'حفاظتی جوتے وصول کر لیے (سائز {0})',
-        ' · مسجّل عهدةً عليه بتاريخ {0}': ' · اس کے ذمے درج، تاریخ {0}', 'حفظ المهام': 'کام محفوظ کریں',
+        'حفظ المهام': 'کام محفوظ کریں',
         'تم الحفظ. اكتملت كل المهام.': 'محفوظ ہو گیا۔ تمام کام مکمل ہو گئے۔', 'تم الحفظ. المهام المكتملة: {0} من {1}.': 'محفوظ ہو گیا۔ مکمل کام: {1} میں سے {0}۔',
         'الشاشة غير متصلة بقاعدة البيانات بعد.': 'یہ اسکرین ابھی ڈیٹا بیس سے منسلک نہیں ہے۔',
         'لا يوجد اتصال. تحقق من الإنترنت وحاول مرة أخرى.': 'رابطہ نہیں ہے۔ انٹرنیٹ چیک کریں اور دوبارہ کوشش کریں۔',
@@ -544,10 +544,9 @@
             const input = el('input', { type: 'checkbox', checked: !!checked });
             return [input, el('label', { className: 'choice' }, input, text)];
         };
-        const issued = on => on ? t(' · مسجّل عهدةً عليه بتاريخ {0}', date(on)) : '';
         const [bed, bedRow] = check(t('تأكيد وجود سرير'), r.bed_confirmed);
-        const [uniform, uniformRow] = check(t('استلام زي السلامة (مقاس {0})', r.uniform_size || '—') + issued(r.uniform_issued_on), r.safety_uniform);
-        const [shoes, shoesRow] = check(t('استلام حذاء السلامة (مقاس {0})', r.shoe_size || '—') + issued(r.shoes_issued_on), r.safety_shoes);
+        const [uniform, uniformRow] = check(t('استلام زي السلامة (مقاس {0})', r.uniform_size || '—'), r.safety_uniform);
+        const [shoes, shoesRow] = check(t('استلام حذاء السلامة (مقاس {0})', r.shoe_size || '—'), r.safety_shoes);
 
         const housing = el('select', {});
         const fillHousing = value => {
