@@ -1,16 +1,21 @@
 <!DOCTYPE html>
-<!-- شاشة التوظيف (المدير والمحاسب ومسؤول التسكين) | الإصدار v2.5 | 2026-12-26 -->
+<!-- شاشة التوظيف (المدير والمحاسب ومسؤول التسكين) | الإصدار v2.6 | 2026-12-26 -->
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex">
     <!-- لا يوجد أي سكريبت خارجي، والاتصال مسموح به مع Supabase فقط -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob:; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://*.supabase.co; base-uri 'none'; form-action 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob:; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src https://*.supabase.co; base-uri 'none'; form-action 'none'">
     <title>التوظيف</title>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
     <style>
+        /* خط الأوردية محفوظ في موقعنا، ولا يُحمَّل إلا عند اختيار الأوردية */
+        @font-face { font-family: 'Noto Sans Arabic'; src: url('fonts/noto-arabic.woff2') format('woff2'); font-weight: 400 800; font-display: swap;
+            unicode-range: U+060C, U+061B, U+061F, U+0621-063A, U+0640-0655, U+0660-066C, U+0670-0671, U+0679, U+067E, U+0686, U+0688, U+0691, U+0698, U+06A9, U+06AF, U+06BA, U+06BE, U+06C0-06C3, U+06CC, U+06D2-06D4, U+06F0-06F9, U+200C-200F; }
         * { box-sizing: border-box; }
+        :lang(ur) { font-family: 'Noto Sans Arabic', 'Cairo', Tahoma, sans-serif; }
+        #language { font-family: 'Cairo', Tahoma, sans-serif; }
         body { margin: 0; font-family: 'Cairo', Tahoma, sans-serif; background: #f1f5f9; color: #0f172a; line-height: 1.6; }
         header { background: #214165; color: #fff; border-bottom: 4px solid #4e8866; }
         header > div { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .9rem 1rem; }
@@ -30,6 +35,8 @@
         button.plain { color: #1e293b; background: #fff; border: 1px solid #94a3b8; }
         button.danger { color: #b91c1c; background: #fff; border: 1px solid #dc2626; }
         header button { min-height: 44px; background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .5); }
+        .actions { display: flex; flex: none; gap: .5rem; }
+        .actions button { padding: .4rem .8rem; font-size: .9rem; }
         .wide { width: 100%; }
         textarea { width: 100%; padding: .6rem .8rem; font: inherit; font-size: 1rem; border: 1px solid #94a3b8; border-radius: .75rem; }
         .pair { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
@@ -70,23 +77,26 @@
 <body>
 <header><div>
     <h1 id="title">التوظيف</h1>
-    <button type="button" id="logout" hidden>تسجيل الخروج</button>
+    <div class="actions">
+        <button type="button" id="language"></button>
+        <button type="button" id="logout" data-t hidden>تسجيل الخروج</button>
+    </div>
 </div></header>
 
 <main>
-    <p id="offline-banner" class="notice bad" hidden>الشاشة غير متصلة بقاعدة البيانات بعد.</p>
+    <p id="offline-banner" class="notice bad" data-t hidden>الشاشة غير متصلة بقاعدة البيانات بعد.</p>
     <p id="message" class="notice" role="status" hidden></p>
 
     <form id="login" class="card">
         <div class="field">
-            <label for="email">البريد الإلكتروني</label>
+            <label for="email" data-t>البريد الإلكتروني</label>
             <input id="email" type="email" dir="ltr" autocomplete="username" required>
         </div>
         <div class="field">
-            <label for="password">كلمة المرور</label>
+            <label for="password" data-t>كلمة المرور</label>
             <input id="password" type="password" dir="ltr" autocomplete="current-password" required>
         </div>
-        <button class="wide" id="login-button">تسجيل الدخول</button>
+        <button class="wide" id="login-button" data-t>تسجيل الدخول</button>
     </form>
 
     <section id="list" hidden>
@@ -95,7 +105,7 @@
         <div id="rows"></div>
     </section>
     <section id="detail" hidden></section>
-    <footer>v2.5</footer>
+    <footer>v2.6</footer>
 </main>
 <dialog id="viewer"><img alt="الصورة بالحجم الكامل"><button type="button" class="plain">إغلاق</button></dialog>
 
@@ -108,7 +118,7 @@
         node.append(...children.filter(c => c != null));
         return node;
     }
-    const date = v => v ? new Intl.DateTimeFormat('ar-EG-u-ca-gregory-nu-latn', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+    const date = v => v ? new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
         .format(new Date(v + 'T00:00:00Z')) : '';
     // الأيام المتبقية على نهاية الإقامة أو المنقضية منذ انتهائها، بتاريخ اليوم في السعودية
     const days = (n, two) => n === 1 ? 'يوم واحد' : n === 2 ? two : n + (n % 100 >= 3 && n % 100 <= 10 ? ' أيام' : n % 100 > 10 ? ' يومًا' : ' يوم');
@@ -119,10 +129,70 @@
         return el('span', { className: left < 0 ? 'expired' : 'left',
             textContent: left > 0 ? 'المتبقي: ' + days(left, 'يومان') : left < 0 ? 'منتهية منذ ' + days(-left, 'يومين') : 'تنتهي اليوم' });
     }
-    const time = v => new Intl.DateTimeFormat('ar-EG-u-ca-gregory-nu-latn', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(v));
+    const time = v => new Intl.DateTimeFormat(locale(), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(v));
+
+    // ===== اللغة =====
+    // الأوردية لشاشة الدخول وشاشة مسؤول التسكين فقط. المفتاح هو النص العربي نفسه، وما لا ترجمة له يظهر بالعربية.
+    // تُترجم النصوص المعروضة وحدها، أما القيم المحفوظة في قاعدة البيانات فلا تتغيّر بتغيّر اللغة
+    const URDU = {
+        'التوظيف': 'بھرتی', 'تسجيل الخروج': 'لاگ آؤٹ', 'تسجيل الدخول': 'لاگ اِن', 'البريد الإلكتروني': 'ای میل', 'كلمة المرور': 'پاس ورڈ',
+        'المحاسب': 'اکاؤنٹنٹ', 'مسؤول التسكين': 'رہائش کا ذمہ دار', 'المدير': 'مینیجر',
+        'قيد التجهيز': 'جاری', 'مكتملة': 'مکمل', 'تاريخ القبول: {0}': 'منظوری کی تاریخ: {0}', '{0} من {1}': '{1} میں سے {0}',
+        'لا توجد طلبات هنا.': 'یہاں کوئی درخواست نہیں ہے۔', 'تحديث': 'تازہ کریں', 'العودة إلى القائمة': 'فہرست پر واپس جائیں',
+        'البيانات': 'معلومات', 'الاسم بالعربية': 'نام عربی میں', 'الاسم بالإنجليزية': 'نام انگریزی میں', 'الجنسية': 'قومیت', 'رقم الجوال': 'موبائل نمبر',
+        'موعد الوصول': 'پہنچنے کی تاریخ', 'مقاس زي السلامة': 'حفاظتی لباس کا سائز', 'مقاس الحذاء': 'جوتے کا سائز',
+        'قائمة المهام ({0} من {1})': 'کاموں کی فہرست ({1} میں سے {0})', 'السكن': 'رہائش', 'اختر السكن': 'رہائش منتخب کریں',
+        'اسم سكن جديد': 'نئی رہائش کا نام', 'إضافة سكن': 'رہائش شامل کریں', 'تأكيد وجود سرير': 'بستر موجود ہونے کی تصدیق',
+        'المشرف': 'سپروائزر', 'اختر المشرف': 'سپروائزر منتخب کریں',
+        'استلام زي السلامة (مقاس {0})': 'حفاظتی لباس وصول کر لیا (سائز {0})', 'استلام حذاء السلامة (مقاس {0})': 'حفاظتی جوتے وصول کر لیے (سائز {0})',
+        ' · مسجّل عهدةً عليه بتاريخ {0}': ' · اس کے ذمے درج، تاریخ {0}', 'حفظ المهام': 'کام محفوظ کریں',
+        'تم الحفظ. اكتملت كل المهام.': 'محفوظ ہو گیا۔ تمام کام مکمل ہو گئے۔', 'تم الحفظ. المهام المكتملة: {0} من {1}.': 'محفوظ ہو گیا۔ مکمل کام: {1} میں سے {0}۔',
+        'الشاشة غير متصلة بقاعدة البيانات بعد.': 'یہ اسکرین ابھی ڈیٹا بیس سے منسلک نہیں ہے۔',
+        'لا يوجد اتصال. تحقق من الإنترنت وحاول مرة أخرى.': 'رابطہ نہیں ہے۔ انٹرنیٹ چیک کریں اور دوبارہ کوشش کریں۔',
+        'انتهت الجلسة. سجّل الدخول من جديد.': 'سیشن ختم ہو گیا ہے۔ دوبارہ لاگ اِن کریں۔', 'حدثت مشكلة في النظام ({0}).': 'سسٹم میں مسئلہ پیش آیا ({0})۔',
+        'البريد الإلكتروني أو كلمة المرور غير صحيحة.': 'ای میل یا پاس ورڈ درست نہیں ہے۔', 'تسجيل الدخول غير متاح حاليًا ({0}).': 'لاگ اِن فی الحال دستیاب نہیں ہے ({0})۔',
+        'لم يُحدَّد دور لهذا الحساب بعد (مدير أو محاسب أو مسؤول تسكين).': 'اس اکاؤنٹ کا کردار ابھی مقرر نہیں ہوا (مینیجر، اکاؤنٹنٹ یا رہائش کا ذمہ دار)۔',
+        // رسائل قاعدة البيانات لمسؤول التسكين، بنصّها في ملف SQL
+        'لا يملك هذا الحساب صلاحية مسؤول تسكين.': 'اس اکاؤنٹ کو رہائش کے ذمہ دار کی اجازت حاصل نہیں ہے۔', 'اختر السكن قبل تأكيد السرير.': 'بستر کی تصدیق سے پہلے رہائش منتخب کریں۔',
+        'هذا المشرف غير موجود.': 'یہ سپروائزر موجود نہیں ہے۔', 'لا توجد قائمة مهام لهذا الموظف.': 'اس ملازم کے لیے کاموں کی فہرست موجود نہیں ہے۔', 'اكتب اسم السكن.': 'رہائش کا نام لکھیں۔',
+        // الجنسيات كما يسجّلها نموذج الموظف
+        'باكستاني': 'پاکستانی', 'هندي': 'بھارتی', 'بنغلاديشي': 'بنگلہ دیشی', 'نيبالي': 'نیپالی', 'سريلانكي': 'سری لنکن', 'أفغاني': 'افغان', 'فلبيني': 'فلپائنی',
+        'إندونيسي': 'انڈونیشیائی', 'مصري': 'مصری', 'سوداني': 'سوڈانی', 'يمني': 'یمنی', 'سوري': 'شامی', 'أردني': 'اردنی', 'إثيوبي': 'ایتھوپیائی', 'إريتري': 'اریٹیرین',
+        'كيني': 'کینیائی', 'أوغندي': 'یوگنڈائی', 'أخرى': 'دیگر'
+    };
+    // قد يمنع المتصفح التخزين، فتعمل الصفحة بالعربية دون حفظ الاختيار
+    let chosenLanguage = 'ar';
+    try { if (localStorage.getItem('recruitment-language') === 'ur') chosenLanguage = 'ur'; } catch {}
+    const bilingual = () => role === null || role === 'housing';
+    const language = () => bilingual() ? chosenLanguage : 'ar';
+    const locale = () => (language() === 'ur' ? 'ur-PK' : 'ar-EG') + '-u-ca-gregory-nu-latn';
+    const t = (text, ...values) => (language() === 'ur' && Object.hasOwn(URDU, text) ? URDU[text] : text ?? '').replace(/\{(\d)\}/g, (_, i) => values[i]);
+    const FIXED = [...document.querySelectorAll('[data-t]')].map(node => [node, node.textContent]);
+    function applyLanguage() {
+        document.documentElement.lang = language();
+        document.title = t('التوظيف');
+        for (const [node, text] of FIXED) node.textContent = t(text);
+        $('title').textContent = t(role ? ROLES[role].name : 'التوظيف');
+        $('language').hidden = !bilingual();
+        $('language').textContent = language() === 'ur' ? 'العربية' : 'اردو';
+        $('language').lang = language() === 'ur' ? 'ar' : 'ur';
+    }
+    $('language').onclick = () => {
+        chosenLanguage = language() === 'ur' ? 'ar' : 'ur';
+        try { localStorage.setItem('recruitment-language', chosenLanguage); } catch {}
+        say('');
+        if (!$('detail').hidden) {
+            // يُعاد رسم التفاصيل باللغة الجديدة مع إبقاء ما لم يُحفظ بعد
+            const inputs = () => [...$('detail').querySelectorAll('input, select')];
+            const before = inputs().map(({ value, checked, disabled }) => ({ value, checked, disabled }));
+            showDetail(openId);
+            inputs().forEach((input, i) => Object.assign(input, before[i]));
+        } else if (!$('list').hidden) showList();
+        else applyLanguage();
+    };
 
     function say(text, kind = 'bad') {
-        $('message').textContent = text;
+        $('message').textContent = t(text);
         $('message').className = 'notice ' + kind;
         $('message').hidden = !text;
         if (text) scrollTo(0, 0);
@@ -169,7 +239,7 @@
             throw new Error('انتهت الجلسة. سجّل الدخول من جديد.');
         }
         // تُعرض رسائل القاعدة العربية كما هي، وما عداها برسالة عامة
-        throw new Error(/[\u0600-\u06ff]/.test(problem.message || '') ? problem.message : 'حدثت مشكلة في النظام (' + res.status + ').');
+        throw new Error(/[\u0600-\u06ff]/.test(problem.message || '') ? problem.message : t('حدثت مشكلة في النظام ({0}).', res.status));
     }
     const select = async query => (await api('/rest/v1/' + query)).json();
     async function call(name, args = {}) {
@@ -186,7 +256,7 @@
         manager: { name: 'المدير', tabs: [['new', 'جديدة'], ['tasks', 'قيد التجهيز'], ['done', 'مكتملة'], ['rejected', 'مرفوضة']] }
     };
     const TASKS = 5;
-    let roles = [], role = null, tab = null, requests = [], housings = [], supervisors = [];
+    let roles = [], role = null, tab = null, requests = [], housings = [], supervisors = [], openId = null;
     const doneCount = o => [o.housing_id, o.bed_confirmed, o.safety_uniform, o.safety_shoes, o.supervisor_code].filter(Boolean).length;
     const tabOf = r => role === 'accountant' || role === 'manager' && r.status !== 'accepted' ? r.status : doneCount(r) === TASKS ? 'done' : 'tasks';
 
@@ -217,7 +287,8 @@
         for (const s of ['login', 'list', 'detail']) $(s).hidden = s !== id;
         $('logout').hidden = id === 'login';
         clearPhotos();
-        if (id === 'login') { requests = []; roles = []; role = null; $('rows').replaceChildren(); $('title').textContent = 'التوظيف'; }
+        if (id === 'login') { requests = []; roles = []; role = null; $('rows').replaceChildren(); }
+        applyLanguage();
         if (id !== 'detail') $('detail').replaceChildren();
     }
 
@@ -225,33 +296,33 @@
     async function run(button, action) {
         say('');
         if (button) button.disabled = true;
-        try { await action(); } catch (e) { say(e.message); } finally { if (button) button.disabled = false; }
+        $('language').disabled = true; // إعادة الرسم أثناء العملية تُظهر بيانات قديمة
+        try { await action(); } catch (e) { say(e.message); } finally { $('language').disabled = false; if (button) button.disabled = false; }
     }
 
     // ===== القائمة =====
     function showList() {
         show('list');
-        $('title').textContent = ROLES[role].name;
         $('roles').hidden = roles.length < 2;
         $('roles').replaceChildren(...roles.map(id => {
-            const b = el('button', { type: 'button', textContent: ROLES[id].name, onclick: () => run(b, () => setRole(id)) });
+            const b = el('button', { type: 'button', textContent: t(ROLES[id].name), onclick: () => run(b, () => setRole(id)) });
             b.setAttribute('aria-selected', String(role === id));
             return b;
         }));
         $('tabs').replaceChildren(...ROLES[role].tabs.map(([id, name]) => {
-            const b = el('button', { type: 'button', textContent: `${name} (${requests.filter(r => tabOf(r) === id).length})`,
+            const b = el('button', { type: 'button', textContent: `${t(name)} (${requests.filter(r => tabOf(r) === id).length})`,
                 onclick: () => { tab = id; say(''); showList(); } });
             b.setAttribute('role', 'tab');
             b.setAttribute('aria-selected', String(tab === id));
             return b;
         }));
         const rows = requests.filter(r => tabOf(r) === tab).map(r => el('button', { type: 'button', className: 'row', onclick: () => { say(''); showDetail(r.id); } },
-            el('span', {}, r.name, el('small', { textContent: `${r.nationality || ''} · ${role === 'housing' ? 'تاريخ القبول: ' + time(r.accepted_at) : 'تاريخ الطلب: ' + time(r.created_at)}` }),
+            el('span', {}, r.name, el('small', { textContent: `${t(r.nationality)} · ${role === 'housing' ? t('تاريخ القبول: {0}', time(r.accepted_at)) : 'تاريخ الطلب: ' + time(r.created_at)}` }),
                 r.iqama_end ? el('small', {}, 'الإقامة: ', iqamaDays(r.iqama_end)) : null),
             r.employee_code ? el('span', { className: 'tag' }, el('span', { className: 'code', textContent: r.employee_code }),
-                role !== 'accountant' ? ` · ${doneCount(r)} من ${TASKS}` : null) : null));
-        $('rows').replaceChildren(...rows.length ? rows : [el('p', { className: 'empty', textContent: 'لا توجد طلبات هنا.' })],
-            el('button', { type: 'button', className: 'plain wide', textContent: 'تحديث', onclick: e => run(e.target, async () => { await load(); showList(); }) }));
+                role !== 'accountant' ? ' · ' + t('{0} من {1}', doneCount(r), TASKS) : null) : null));
+        $('rows').replaceChildren(...rows.length ? rows : [el('p', { className: 'empty', textContent: t('لا توجد طلبات هنا.') })],
+            el('button', { type: 'button', className: 'plain wide', textContent: t('تحديث'), onclick: e => run(e.target, async () => { await load(); showList(); }) }));
     }
 
     // ===== تفاصيل الطلب =====
@@ -274,12 +345,13 @@
     }
     $('viewer').querySelector('button').onclick = () => $('viewer').close();
 
-    const factList = facts => el('dl', {}, ...facts.map(([k, v, ltr, more]) => el('div', {}, el('dt', { textContent: k }),
+    const factList = facts => el('dl', {}, ...facts.map(([k, v, ltr, more]) => el('div', {}, el('dt', { textContent: t(k) }),
         el('dd', {}, el('span', { className: ltr ? 'code' : '', textContent: v || '—' }), more && el('div', {}, more)))));
     const crafts = r => (r.crafts || []).map(c => c === 'غير ذلك' && r.craft_other ? r.craft_other : c).join('، ');
 
     function showDetail(id) {
         const r = requests.find(x => x.id === id);
+        openId = id;
         show('detail');
         const accountant = role === 'accountant', manager = role === 'manager';
         const facts = accountant || manager ? [['الاسم بالعربية', r.name], ['الاسم بالإنجليزية', r.name_en], ['الجنسية', r.nationality], ['رقم الجوال', r.phone, true],
@@ -289,17 +361,17 @@
             ['هل عمل في أعمال الكهرباء سابقًا؟', r.electrical_experience], ['الحِرَف الأخرى التي يتقنها', crafts(r)],
             ['مقاس زي السلامة', r.uniform_size], ['مقاس الحذاء', r.shoe_size],
             ...(manager && r.status === 'accepted' ? [['نوع الكفالة', { A: 'على الكفالة (A)', O: 'كفالة خارجية (O)' }[r.sponsorship]], ['تاريخ القبول', time(r.accepted_at)]] : [])]
-            : [['الاسم بالعربية', r.name], ['الاسم بالإنجليزية', r.name_en], ['الجنسية', r.nationality], ['رقم الجوال', r.phone, true],
+            : [['الاسم بالعربية', r.name], ['الاسم بالإنجليزية', r.name_en], ['الجنسية', t(r.nationality)], ['رقم الجوال', r.phone, true],
             ['موعد الوصول', date(r.arrival_date)], ['مقاس زي السلامة', r.uniform_size], ['مقاس الحذاء', r.shoe_size]];
         $('detail').replaceChildren(...[
-            el('button', { type: 'button', className: 'plain', textContent: 'العودة إلى القائمة', onclick: () => { say(''); showList(); } }),
+            el('button', { type: 'button', className: 'plain', textContent: t('العودة إلى القائمة'), onclick: () => { say(''); showList(); } }),
             el('p', {}),
             el('div', { className: 'card row' }, el('h2', { textContent: r.name }),
                 r.employee_code ? el('span', { className: 'tag code', textContent: r.employee_code }) : null),
             (accountant || manager) && r.status === 'accepted' ? acceptedCard(r) : null,
             role === 'housing' || manager && r.status === 'accepted' ? tasksCard(r) : null,
             r.status === 'rejected' ? el('p', { className: 'notice bad', textContent: 'الطلب مرفوض. ' + (r.reject_reason ? 'السبب: ' + r.reject_reason : 'لم يُذكر سبب.') }) : null,
-            el('div', { className: 'card' }, el('h3', { textContent: 'البيانات' }),
+            el('div', { className: 'card' }, el('h3', { textContent: t('البيانات') }),
                 factList(facts), manager ? el('p', {}) : null,
                 manager ? el('button', { type: 'button', className: 'plain wide', textContent: 'تعديل البيانات', onclick: e => {
                     const card = editCard(r);
@@ -472,14 +544,14 @@
             const input = el('input', { type: 'checkbox', checked: !!checked });
             return [input, el('label', { className: 'choice' }, input, text)];
         };
-        const issued = on => on ? ` · مسجّل عهدةً عليه بتاريخ ${date(on)}` : '';
-        const [bed, bedRow] = check('تأكيد وجود سرير', r.bed_confirmed);
-        const [uniform, uniformRow] = check(`استلام زي السلامة (مقاس ${r.uniform_size || '—'})${issued(r.uniform_issued_on)}`, r.safety_uniform);
-        const [shoes, shoesRow] = check(`استلام حذاء السلامة (مقاس ${r.shoe_size || '—'})${issued(r.shoes_issued_on)}`, r.safety_shoes);
+        const issued = on => on ? t(' · مسجّل عهدةً عليه بتاريخ {0}', date(on)) : '';
+        const [bed, bedRow] = check(t('تأكيد وجود سرير'), r.bed_confirmed);
+        const [uniform, uniformRow] = check(t('استلام زي السلامة (مقاس {0})', r.uniform_size || '—') + issued(r.uniform_issued_on), r.safety_uniform);
+        const [shoes, shoesRow] = check(t('استلام حذاء السلامة (مقاس {0})', r.shoe_size || '—') + issued(r.shoes_issued_on), r.safety_shoes);
 
         const housing = el('select', {});
         const fillHousing = value => {
-            housing.replaceChildren(new Option('اختر السكن', ''), ...housings.map(h => new Option(h.name, h.id)));
+            housing.replaceChildren(new Option(t('اختر السكن'), ''), ...housings.map(h => new Option(h.name, h.id)));
             housing.value = value ?? '';
             bed.disabled = !housing.value;
         };
@@ -487,9 +559,9 @@
         // يُؤكَّد السرير لسكن معيّن، فإذا تغيّر السكن وجب تأكيده من جديد
         housing.onchange = () => { bed.checked = false; bed.disabled = !housing.value; };
 
-        const newName = el('input', { id: 'new-housing', maxLength: 100, placeholder: 'اسم سكن جديد' });
-        newName.setAttribute('aria-label', 'اسم سكن جديد');
-        const add = el('button', { type: 'button', className: 'plain', textContent: 'إضافة سكن', onclick: () => run(add, async () => {
+        const newName = el('input', { id: 'new-housing', maxLength: 100, placeholder: t('اسم سكن جديد') });
+        newName.setAttribute('aria-label', newName.placeholder);
+        const add = el('button', { type: 'button', className: 'plain', textContent: t('إضافة سكن'), onclick: () => run(add, async () => {
             const id = await call('add_housing', { p_name: newName.value });
             housings = await select('housings?select=id,name&order=name.asc');
             fillHousing(id);
@@ -497,24 +569,25 @@
             newName.value = '';
         }) });
 
-        const supervisor = el('select', {}, new Option('اختر المشرف', ''), ...supervisors.map(s => new Option(s.name, s.code)));
+        const supervisor = el('select', {}, new Option(t('اختر المشرف'), ''), ...supervisors.map(s => new Option(s.name, s.code)));
         supervisor.value = r.supervisor_code ?? '';
 
-        const save = el('button', { type: 'button', className: 'wide', textContent: 'حفظ المهام', onclick: () => run(save, async () => {
+        const save = el('button', { type: 'button', className: 'wide', textContent: t('حفظ المهام'), onclick: () => run(save, async () => {
             await call('save_housing_tasks', { p_id: r.id, p_housing_id: housing.value ? Number(housing.value) : null, p_bed_confirmed: bed.checked,
                 p_safety_uniform: uniform.checked, p_safety_shoes: shoes.checked, p_supervisor_code: supervisor.value || null });
             await load();
             showDetail(r.id);
             const n = doneCount(requests.find(x => x.id === r.id));
-            say(n === TASKS ? 'تم الحفظ. اكتملت كل المهام.' : `تم الحفظ. المهام المكتملة: ${n} من ${TASKS}.`, 'good');
+            say(n === TASKS ? 'تم الحفظ. اكتملت كل المهام.' : t('تم الحفظ. المهام المكتملة: {0} من {1}.', n, TASKS), 'good');
         }) });
-        return el('div', { className: 'card' }, el('h3', { textContent: `قائمة المهام (${doneCount(r)} من ${TASKS})` }),
-            field('housing', 'السكن', housing),
+        return el('div', { className: 'card' }, el('h3', { textContent: t('قائمة المهام ({0} من {1})', doneCount(r), TASKS) }),
+            field('housing', t('السكن'), housing),
             el('div', { className: 'field inline' }, newName, add),
-            bedRow, field('supervisor', 'المشرف', supervisor), uniformRow, shoesRow, save);
+            bedRow, field('supervisor', t('المشرف'), supervisor), uniformRow, shoesRow, save);
     }
 
     // ===== البداية =====
+    applyLanguage();
     $('offline-banner').hidden = connected;
     $('login-button').disabled = !connected;
     $('login').addEventListener('submit', e => {
@@ -526,7 +599,7 @@
             } catch {
                 throw new Error('لا يوجد اتصال. تحقق من الإنترنت وحاول مرة أخرى.');
             }
-            if (status) throw new Error(status === 400 ? 'البريد الإلكتروني أو كلمة المرور غير صحيحة.' : 'تسجيل الدخول غير متاح حاليًا (' + status + ').');
+            if (status) throw new Error(status === 400 ? 'البريد الإلكتروني أو كلمة المرور غير صحيحة.' : t('تسجيل الدخول غير متاح حاليًا ({0}).', status));
             $('password').value = '';
             await open();
         });
