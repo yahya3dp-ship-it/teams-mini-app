@@ -1,21 +1,22 @@
 -- ============================================================
--- حد قراءة صورة الإقامة  |  iqama_reading  |  الإصدار v1.0  |  2026-12-26
+-- حد قراءة صورة الإقامة  |  iqama_reading  |  الإصدار v1.1  |  2026-12-26
 -- يُشغَّل قبل نشر الدالة read-iqama. يمكن تشغيله أكثر من مرة، ولا يمس أي جدول موجود.
 -- ============================================================
 begin;
 create schema if not exists private;
 revoke all on schema private from public;
 
--- حد قراءة صورة الإقامة: يبقي الاستخدام داخل الحصة المجانية (500 صورة شهريًا)، ويمنع من يملك رابط النموذج من استهلاكها.
--- الحد: 10 قراءات في الساعة للاتصال الواحد، و50 في اليوم و450 في الشهر للجميع. لتغيير الحد اليومي:
+-- حد قراءة صورة الإقامة: يبقي الاستخدام داخل الحصة المجانية في Groq، ويمنع من يملك رابط النموذج من استهلاكها.
+-- الحد: 10 قراءات في الساعة للاتصال الواحد، و60 في اليوم و1800 في الشهر للجميع. لتغيير الحد اليومي:
 --     update private.iqama_read_limits set per_day = 80;
 create table if not exists private.iqama_read_limits (
   id       int primary key default 1 check (id = 1),
   per_hour int not null default 10,
-  per_day  int not null default 50,
-  per_month int not null default 450
+  per_day  int not null default 60,
+  per_month int not null default 1800
 );
-insert into private.iqama_read_limits default values on conflict do nothing;
+insert into private.iqama_read_limits (id, per_hour, per_day, per_month) values (1, 10, 60, 1800)
+  on conflict (id) do update set per_hour = excluded.per_hour, per_day = excluded.per_day, per_month = excluded.per_month;
 create table if not exists private.iqama_reads (
   caller  text not null, -- بصمة عنوان الاتصال، وليس العنوان نفسه
   read_at timestamptz not null default now()
