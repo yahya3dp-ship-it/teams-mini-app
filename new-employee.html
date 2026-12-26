@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- فورم الموظفين الجدد | الإصدار v1.7 | 2026-12-24 -->
+<!-- فورم الموظفين الجدد | الإصدار v1.9 | 2026-12-26 -->
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
@@ -37,6 +37,9 @@
         .error { margin: .25rem 0 0; font-size: .85rem; font-weight: 600; color: #b91c1c; }
         .hint { margin: .25rem 0 0; font-size: .85rem; color: #475569; }
         .error:empty, .hint:empty { display: none; }
+        .read { margin: .6rem 0 0; background: #e2e8f0; color: #0f172a; }
+        .from-photo { border: 2px solid #b45309 !important; background: #fffbeb !important; }
+        .check { margin: .25rem 0 0; font-size: .85rem; font-weight: 600; color: #92400e; }
         .photo { display: flex; align-items: center; justify-content: center; min-height: 64px; padding: .8rem; text-align: center;
             font-size: 1rem; color: #1d4ed8; border: 2px dashed #94a3b8; border-radius: .75rem; cursor: pointer; }
         .photo:focus-within { outline: 3px solid #93c5fd; outline-offset: 1px; }
@@ -109,7 +112,17 @@
 
     <form id="form" novalidate>
         <fieldset>
-            <legend data-t="personal"></legend>
+            <legend data-t="iqama"></legend>
+            <div class="field">
+                <span class="label" id="iqama_photo-label" data-t="iqama_photo"></span>
+                <label class="photo" for="iqama_photo" data-t="iqama_photo_pick"></label>
+                <input id="iqama_photo" type="file" accept="image/*" aria-labelledby="iqama_photo-label" required>
+                <img class="preview" id="iqama_photo-preview" alt="" hidden>
+                <button type="button" class="again" id="iqama_photo-crop" data-t="crop_again" hidden></button>
+                <p class="hint" id="iqama_photo-hint" aria-live="polite"></p>
+                <p class="hint" data-t="read_note"></p>
+                <p class="notice read" id="read-status" role="status" hidden></p>
+            </div>
             <div class="field">
                 <label for="name" data-t="name"></label>
                 <input id="name" name="name" maxlength="120" autocomplete="off" lang="ar" dir="rtl" required>
@@ -122,6 +135,23 @@
                 <label for="nationality" data-t="nationality"></label>
                 <select id="nationality" name="nationality" required></select>
             </div>
+            <div class="field">
+                <label for="iqama_no" data-t="iqama_no"></label>
+                <input id="iqama_no" name="iqama_no" class="ltr" inputmode="numeric" maxlength="20" autocomplete="off" required>
+            </div>
+            <div class="field">
+                <label for="iqama_end" data-t="iqama_end"></label>
+                <input id="iqama_end" name="iqama_end" type="date" min="2000-01-01" max="2100-12-31" required>
+                <p class="hint" id="iqama_end-hint" aria-live="polite"></p>
+            </div>
+            <div class="field">
+                <label for="iqama_profession" data-t="iqama_profession"></label>
+                <input id="iqama_profession" name="iqama_profession" maxlength="100" dir="auto" required>
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend data-t="personal"></legend>
             <div class="field">
                 <label for="phone" data-t="phone"></label>
                 <input id="phone" name="phone" class="ltr" type="tel" maxlength="25" autocomplete="tel" placeholder="05xxxxxxxx" required>
@@ -145,31 +175,6 @@
                 <input id="qualification_photo" type="file" accept="image/*" aria-labelledby="qualification_photo-label">
                 <img class="preview" id="qualification_photo-preview" alt="" hidden>
                 <p class="hint" id="qualification_photo-hint" aria-live="polite"></p>
-            </div>
-        </fieldset>
-
-        <fieldset>
-            <legend data-t="iqama"></legend>
-            <div class="field">
-                <span class="label" id="iqama_photo-label" data-t="iqama_photo"></span>
-                <label class="photo" for="iqama_photo" data-t="iqama_photo_pick"></label>
-                <input id="iqama_photo" type="file" accept="image/*" aria-labelledby="iqama_photo-label" required>
-                <img class="preview" id="iqama_photo-preview" alt="" hidden>
-                <button type="button" class="again" id="iqama_photo-crop" data-t="crop_again" hidden></button>
-                <p class="hint" id="iqama_photo-hint" aria-live="polite"></p>
-            </div>
-            <div class="field">
-                <label for="iqama_no" data-t="iqama_no"></label>
-                <input id="iqama_no" name="iqama_no" class="ltr" inputmode="numeric" maxlength="20" autocomplete="off" required>
-            </div>
-            <div class="field">
-                <label for="iqama_end" data-t="iqama_end"></label>
-                <input id="iqama_end" name="iqama_end" type="date" min="2000-01-01" max="2100-12-31" required>
-                <p class="hint" id="iqama_end-hint" aria-live="polite"></p>
-            </div>
-            <div class="field">
-                <label for="iqama_profession" data-t="iqama_profession"></label>
-                <input id="iqama_profession" name="iqama_profession" maxlength="100" dir="auto" required>
             </div>
         </fieldset>
 
@@ -242,7 +247,7 @@
         <p data-t="done_more"></p>
     </section>
     </div>
-    <footer>v1.7</footer>
+    <footer>v1.9</footer>
 </main>
 
 <dialog id="crop" aria-labelledby="crop-title">
@@ -272,6 +277,7 @@
     const LANGUAGES = ['en', 'ur', 'bn'];
     const TEXT = {
         en: {
+            read_note: 'The photo is sent to an AI service outside Saudi Arabia to read these details.', reading: 'Reading the photo. Please wait...', read_done: 'Compare every marked box with the photo. Correct any mistake and fill in the empty boxes.', read_failed: 'The photo could not be read. Write the details yourself, or choose a clearer photo.', read_other: 'This does not look like an iqama. Choose the iqama photo, or write the details yourself.', read_check: 'Read from the photo. Check it.',
             _name: 'English', _dir: 'ltr', _locale: 'en-GB',
             title: 'New employee details', intro: 'Have your iqama and passport ready. Write the details exactly as they appear on them.',
             change_language: 'Language',
@@ -301,6 +307,7 @@
             e_network: 'Not sent. Check your internet and press Send again. Your details are still here.'
         },
         ur: {
+            read_note: 'یہ معلومات پڑھنے کے لیے تصویر سعودی عرب سے باہر ایک مصنوعی ذہانت کی سروس کو بھیجی جاتی ہے۔', reading: 'تصویر پڑھی جا رہی ہے، انتظار کریں...', read_done: 'ہر نشان زدہ خانے کو تصویر سے ملائیں۔ غلطی درست کریں اور خالی خانے پُر کریں۔', read_failed: 'تصویر پڑھی نہیں جا سکی۔ معلومات خود لکھیں یا زیادہ واضح تصویر منتخب کریں۔', read_other: 'یہ اقامہ کی تصویر نہیں لگتی۔ اقامہ کی تصویر منتخب کریں یا معلومات خود لکھیں۔', read_check: 'تصویر سے پڑھا گیا۔ جانچ لیں۔',
             _name: 'اردو', _dir: 'rtl', _locale: 'ur-PK',
             title: 'نئے ملازم کی معلومات', intro: 'اپنا اقامہ اور پاسپورٹ تیار رکھیں۔ معلومات بالکل ویسے لکھیں جیسے ان پر لکھی ہیں۔',
             change_language: 'زبان',
@@ -330,6 +337,7 @@
             e_network: 'معلومات نہیں بھیجی گئیں۔ انٹرنیٹ چیک کریں اور دوبارہ بھیجیں دبائیں۔ آپ کی معلومات محفوظ ہیں۔'
         },
         bn: {
+            read_note: 'এই তথ্যগুলো পড়ার জন্য ছবিটি সৌদি আরবের বাইরের একটি এআই সেবায় পাঠানো হয়।', reading: 'ছবি পড়া হচ্ছে, অপেক্ষা করুন...', read_done: 'চিহ্নিত প্রতিটি ঘর ছবির সঙ্গে মিলিয়ে দেখুন। ভুল ঠিক করুন এবং খালি ঘর পূরণ করুন।', read_failed: 'ছবিটি পড়া যায়নি। তথ্য নিজে লিখুন, অথবা আরও পরিষ্কার ছবি বেছে নিন।', read_other: 'এটি ইকামার ছবি মনে হচ্ছে না। ইকামার ছবি বেছে নিন, অথবা তথ্য নিজে লিখুন।', read_check: 'ছবি থেকে পড়া হয়েছে। মিলিয়ে দেখুন।',
             _name: 'বাংলা', _dir: 'ltr', _locale: 'bn-BD',
             title: 'নতুন কর্মীর তথ্য', intro: 'আপনার ইকামা ও পাসপোর্ট হাতের কাছে রাখুন। সেখানে যেভাবে লেখা আছে ঠিক সেভাবেই তথ্য লিখুন।',
             change_language: 'ভাষা',
@@ -359,6 +367,7 @@
             e_network: 'পাঠানো হয়নি। ইন্টারনেট দেখে আবার পাঠান চাপুন। আপনার তথ্য এখনো এখানে আছে।'
         },
         ar: {
+            read_note: 'تُرسَل الصورة إلى خدمة ذكاء اصطناعي خارج المملكة لقراءة هذه البيانات.', reading: 'جارٍ قراءة الصورة، يُرجى الانتظار...', read_done: 'قارن كل خانة مميزة بالصورة، وصحّح أي خطأ، واملأ الخانات الفارغة.', read_failed: 'تعذرت قراءة الصورة. اكتب البيانات بنفسك أو اختر صورة أوضح.', read_other: 'لا تبدو هذه صورة إقامة. اختر صورة الإقامة أو اكتب البيانات بنفسك.', read_check: 'قُرئت من الصورة. تحقق منها.',
             _name: 'العربية', _dir: 'rtl', _locale: 'ar-EG',
             title: 'بيانات موظف جديد', intro: 'جهّز الإقامة والجواز، واكتب البيانات كما هي مكتوبة فيهما.',
             change_language: 'اللغة',
@@ -409,7 +418,7 @@
         : f === 'license_photo' ? form.elements.has_license.value === 'نعم' : true;
     const DATES = ['iqama_end', 'passport_end', 'arrival_date'];
     // بترتيب ظهورها في الصفحة، وكلها إجبارية ما عدا الإيميل، وصورة المؤهل لو مفيش مؤهل، وصورة الرخصة لو مفيش رخصة
-    const FIELDS = ['name', 'name_en', 'nationality', 'phone', 'email', 'qualification', 'qualification_photo', 'iqama_photo', 'iqama_no', 'iqama_end', 'iqama_profession',
+    const FIELDS = ['iqama_photo', 'name', 'name_en', 'nationality', 'iqama_no', 'iqama_end', 'iqama_profession', 'phone', 'email', 'qualification', 'qualification_photo',
         'passport_photo', 'passport_end', 'arrival_date', 'is_driver', 'has_license', 'license_photo', 'shoe_size', 'uniform_size'];
 
     $('test-banner').hidden = !TEST_MODE;
@@ -429,6 +438,7 @@
         for (const f of FIELDS) setError(f, '');
         for (const f of DATES) showDate(f);
         for (const f of PHOTOS) $(f + '-hint').textContent = photos[f] ? t('photo_check') : '';
+        showRead(readState);
         $('send-error').hidden = true;
         $('languages').hidden = true;
         $('header').hidden = $('page').hidden = false;
@@ -630,6 +640,58 @@
         if ($(f + '-crop')) $(f + '-crop').hidden = !photo?.crop;
         $(f + '-hint').textContent = photo ? t('photo_check') : '';
     }
+    // ===== قراءة بيانات الإقامة من الصورة =====
+    // الصورة تُرسل إلى الدالة read-iqama في Supabase. ما لا يُقرأ بوضوح يبقى فارغًا، وما كتبه الموظف بيده لا يُستبدل.
+    const READ_FIELDS = ['name', 'name_en', 'nationality', 'iqama_end', 'iqama_profession'];
+    let readState = '', reading = null;
+    function showRead(state) {
+        readState = state;
+        $('read-status').hidden = !state;
+        $('read-status').textContent = state ? t(state) : '';
+    }
+    function markRead(f, on) {
+        $(f).classList.toggle('from-photo', on);
+        $(f + '-check').hidden = !on;
+    }
+    async function readIqama(blob) {
+        reading?.abort();
+        const now = reading = new AbortController();
+        // قيم الصورة السابقة تُمسح حتى لا تختلط بيانات صورتين
+        for (const f of READ_FIELDS) if ($(f).classList.contains('from-photo')) {
+            $(f).value = '';
+            markRead(f, false);
+            if (DATES.includes(f)) showDate(f);
+        }
+        if (!connected) return;
+        showRead('reading');
+        const timer = setTimeout(() => now.abort(), 60000);
+        let state = 'read_failed';
+        try {
+            const res = await fetch(SUPABASE_URL + '/functions/v1/read-iqama', {
+                method: 'POST',
+                headers: { apikey: SUPABASE_PUBLISHABLE_KEY, 'Content-Type': 'image/jpeg' },
+                body: blob,
+                signal: now.signal
+            });
+            const result = res.ok ? await res.json() : null;
+            if (reading !== now) return; // اختار الموظف صورة أخرى أو أرسل الطلب في هذه الأثناء
+            if (result && !result.fields) state = 'read_other';
+            for (const f of READ_FIELDS) {
+                if (!result?.fields?.[f] || $(f).value.trim()) continue;
+                $(f).value = result.fields[f];
+                if (!$(f).value) continue;
+                markRead(f, true);
+                setError(f, '');
+                if (DATES.includes(f)) showDate(f);
+                state = 'read_done';
+            }
+            if (result?.found && state === 'read_failed') state = '';
+        } catch (e) { /* تبقى الخانات للكتابة اليدوية */ } finally {
+            clearTimeout(timer);
+        }
+        if (reading === now) { reading = null; showRead(state); }
+    }
+
     const latest = {}; // آخر صورة اختارها الموظف لكل خانة
     async function takePhoto(f, source, last) {
         latest[f] = source;
@@ -643,6 +705,7 @@
             if (latest[f] !== source) return;
             if (result && !result.blob) throw new Error('big');
             if (result) photos[f] = { file: newId() + '.jpg', uploaded: false, source, ...result };
+            if (result && f === 'iqama_photo') readIqama(result.blob);
             showPhoto(f); // لو اتلغى، الصورة اللي قبلها بتفضل
         } catch (e) {
             if (latest[f] !== source) return;
@@ -695,7 +758,15 @@
         p.className = 'error';
         p.id = f + '-error';
         $(f).closest('.field').append(p);
-        $(f).setAttribute('aria-describedby', p.id + ($(f + '-hint') ? ' ' + f + '-hint' : ''));
+        if (READ_FIELDS.includes(f)) {
+            const check = document.createElement('p');
+            check.className = 'check';
+            check.id = f + '-check';
+            check.dataset.t = 'read_check';
+            check.hidden = true;
+            p.before(check);
+        }
+        $(f).setAttribute('aria-describedby', p.id + ($(f + '-hint') ? ' ' + f + '-hint' : '') + ($(f + '-check') ? ' ' + f + '-check' : ''));
     }
     function showErrors(errors) {
         for (const f of FIELDS) setError(f, errors[f] || '');
@@ -707,6 +778,7 @@
     // رسالة الخطأ تختفي أول ما الموظف يصلح الخانة
     form.addEventListener('input', e => {
         if (e.target.name) setError(e.target.name, '');
+        if (READ_FIELDS.includes(e.target.name)) markRead(e.target.name, false); // عدّلها الموظف بنفسه
     });
 
     form.addEventListener('submit', async e => {
@@ -716,6 +788,9 @@
         const files = PHOTOS.filter(needed).map(f => photos[f]); // نفس الصور اللي أسماؤها في الطلب
         $('send-error').hidden = true;
         if (!showErrors(findErrors(data))) return;
+        reading?.abort();
+        reading = null;
+        if (readState === 'reading') showRead('');
 
         $('submit').disabled = true;
         sending = true;
