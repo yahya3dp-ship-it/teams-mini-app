@@ -1,31 +1,31 @@
 <!DOCTYPE html>
-<!-- شاشة التوظيف (المحاسب ومسؤول التسكين) | الإصدار v2.1 | 2026-12-24 -->
+<!-- شاشة التوظيف (المدير والمحاسب ومسؤول التسكين) | الإصدار v2.5 | 2026-12-26 -->
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex">
-    <!-- مفيش أي سكريبت خارجي، والاتصال مسموح بـ Supabase بس -->
+    <!-- لا يوجد أي سكريبت خارجي، والاتصال مسموح به مع Supabase فقط -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob:; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://*.supabase.co; base-uri 'none'; form-action 'none'">
     <title>التوظيف</title>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
     <style>
         * { box-sizing: border-box; }
         body { margin: 0; font-family: 'Cairo', Tahoma, sans-serif; background: #f1f5f9; color: #0f172a; line-height: 1.6; }
-        header { background: linear-gradient(to left, #1d4ed8, #2563eb); color: #fff; }
+        header { background: #214165; color: #fff; border-bottom: 4px solid #4e8866; }
         header > div { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .9rem 1rem; }
         header > div, main { max-width: 760px; margin: 0 auto; }
         h1 { margin: 0; font-size: 1.2rem; font-weight: 800; }
         h2 { margin: 0; font-size: 1.15rem; }
-        h3 { margin: 0 0 .6rem; font-size: 1rem; color: #1d4ed8; }
+        h3 { margin: 0 0 .6rem; font-size: 1rem; color: #214165; }
         main { padding: 1rem 1rem 3rem; }
         .card { margin-bottom: 1rem; padding: 1rem; background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; }
         label, .label { display: block; margin-bottom: .3rem; font-size: .9rem; font-weight: 700; }
         .field { margin-bottom: 1rem; }
         input:not([type=radio]):not([type=checkbox]), select { width: 100%; min-height: 48px; padding: .6rem .8rem; font: inherit; font-size: 1rem;
             color: inherit; background: #fff; border: 1px solid #94a3b8; border-radius: .75rem; }
-        :focus-visible { outline: 3px solid #93c5fd; outline-offset: 1px; }
-        button { min-height: 48px; padding: .5rem 1rem; font: inherit; font-weight: 700; color: #fff; background: #2563eb; border: 0; border-radius: .75rem; cursor: pointer; }
+        :focus-visible { outline: 3px solid #4e8866; outline-offset: 1px; }
+        button { min-height: 48px; padding: .5rem 1rem; font: inherit; font-weight: 700; color: #fff; background: #214165; border: 0; border-radius: .75rem; cursor: pointer; }
         button:disabled { background: #94a3b8; cursor: default; }
         button.plain { color: #1e293b; background: #fff; border: 1px solid #94a3b8; }
         button.danger { color: #b91c1c; background: #fff; border: 1px solid #dc2626; }
@@ -36,11 +36,11 @@
         .hint { margin: .25rem 0 0; font-size: .85rem; color: #475569; }
         .tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .4rem; margin-bottom: 1rem; }
         .tabs button { padding: .4rem .2rem; font-size: .88rem; color: #1e293b; background: #fff; border: 1px solid #cbd5e1; }
-        .tabs [aria-selected=true] { color: #fff; background: #2563eb; border-color: #2563eb; }
+        .tabs [aria-selected=true] { color: #fff; background: #214165; border-color: #214165; }
         .row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; width: 100%; margin-bottom: .6rem; padding: .9rem 1rem;
             text-align: right; color: inherit; background: #fff; border: 1px solid #e2e8f0; }
         .row small { display: block; font-weight: 400; color: #475569; }
-        .tag { flex: none; padding: .1rem .6rem; font-size: .85rem; font-weight: 700; border-radius: 1rem; background: #e0e7ff; color: #3730a3; }
+        .tag { flex: none; padding: .1rem .6rem; font-size: .85rem; font-weight: 700; border-radius: 1rem; background: #dceae1; color: #284a36; }
         dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .7rem 1rem; margin: 0; }
         dt { font-size: .82rem; color: #475569; }
         dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
@@ -52,17 +52,16 @@
         dialog button { position: fixed; top: 1rem; right: 1rem; }
         .choice { display: flex; align-items: center; gap: .6rem; min-height: 48px; margin: 0 0 .6rem; padding: .5rem .9rem; font-size: 1rem;
             border: 1px solid #94a3b8; border-radius: .75rem; cursor: pointer; }
-        .choice:has(input:checked) { background: #eff6ff; border-color: #2563eb; }
-        .choice input { flex: none; width: 1.2rem; height: 1.2rem; margin: 0; accent-color: #2563eb; }
+        .choice:has(input:checked) { background: #eff3f8; border-color: #214165; }
+        .choice input { flex: none; width: 1.2rem; height: 1.2rem; margin: 0; accent-color: #214165; }
         .inline { display: flex; gap: .5rem; }
         .inline input { flex: 1; min-width: 0; }
         .expired { font-weight: 700; color: #b91c1c; }
-        .left { font-weight: 700; color: #047857; }
+        .left { font-weight: 700; color: #335d44; }
         .code { direction: ltr; unicode-bidi: isolate; }
         .notice { margin: 0 0 1rem; padding: .7rem .9rem; border-radius: .75rem; font-size: .92rem; font-weight: 600; }
-        .warn { background: #fef3c7; color: #78350f; }
         .bad { background: #fee2e2; color: #991b1b; }
-        .good { background: #d1fae5; color: #065f46; }
+        .good { background: #dceae1; color: #284a36; }
         .empty { padding: 2rem 1rem; text-align: center; color: #475569; }
         footer { text-align: center; font-size: .75rem; color: #64748b; }
         [hidden] { display: none !important; }
@@ -71,24 +70,23 @@
 <body>
 <header><div>
     <h1 id="title">التوظيف</h1>
-    <button type="button" id="logout" hidden>خروج</button>
+    <button type="button" id="logout" hidden>تسجيل الخروج</button>
 </div></header>
 
 <main>
-    <p id="test-banner" class="notice warn" hidden>نسخة تجريبية: بيانات وصور وهمية بس.</p>
-    <p id="offline-banner" class="notice bad" hidden>الشاشة لسه مش متوصلة بقاعدة البيانات.</p>
+    <p id="offline-banner" class="notice bad" hidden>الشاشة غير متصلة بقاعدة البيانات بعد.</p>
     <p id="message" class="notice" role="status" hidden></p>
 
     <form id="login" class="card">
         <div class="field">
-            <label for="email">الإيميل</label>
+            <label for="email">البريد الإلكتروني</label>
             <input id="email" type="email" dir="ltr" autocomplete="username" required>
         </div>
         <div class="field">
-            <label for="password">كلمة السر</label>
+            <label for="password">كلمة المرور</label>
             <input id="password" type="password" dir="ltr" autocomplete="current-password" required>
         </div>
-        <button class="wide" id="login-button">دخول</button>
+        <button class="wide" id="login-button">تسجيل الدخول</button>
     </form>
 
     <section id="list" hidden>
@@ -97,14 +95,14 @@
         <div id="rows"></div>
     </section>
     <section id="detail" hidden></section>
-    <footer>v2.1</footer>
+    <footer>v2.5</footer>
 </main>
 <dialog id="viewer"><img alt="الصورة بالحجم الكامل"><button type="button" class="plain">إغلاق</button></dialog>
 
 <script src="supabase-config.js"></script>
 <script>
     const $ = id => document.getElementById(id);
-    // كل النصوص بتتحط كنص (textContent) مش HTML، علشان اللي يكتبه أي حد في الفورم مايشتغلش ككود هنا
+    // تُعرض كل النصوص نصًا (textContent) لا HTML، حتى لا يُنفَّذ ما يكتبه أي شخص في النموذج على أنه برمجة هنا
     function el(tag, props = {}, ...children) {
         const node = Object.assign(document.createElement(tag), props);
         node.append(...children.filter(c => c != null));
@@ -112,14 +110,14 @@
     }
     const date = v => v ? new Intl.DateTimeFormat('ar-EG-u-ca-gregory-nu-latn', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
         .format(new Date(v + 'T00:00:00Z')) : '';
-    // الأيام الباقية على نهاية الإقامة أو من وقت ما انتهت، بتاريخ السعودية النهارده
-    const days = n => n === 1 ? 'يوم واحد' : n === 2 ? 'يومين' : n <= 10 ? n + ' أيام' : n + ' يوم';
+    // الأيام المتبقية على نهاية الإقامة أو المنقضية منذ انتهائها، بتاريخ اليوم في السعودية
+    const days = (n, two) => n === 1 ? 'يوم واحد' : n === 2 ? two : n + (n % 100 >= 3 && n % 100 <= 10 ? ' أيام' : n % 100 > 10 ? ' يومًا' : ' يوم');
     function iqamaDays(end) {
         if (!end) return null;
         const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }).format(new Date());
         const left = Math.round((Date.parse(end) - Date.parse(today)) / 86400000);
         return el('span', { className: left < 0 ? 'expired' : 'left',
-            textContent: left > 0 ? 'باقي ' + days(left) : left < 0 ? 'منتهية من ' + days(-left) : 'بتنتهي النهارده' });
+            textContent: left > 0 ? 'المتبقي: ' + days(left, 'يومان') : left < 0 ? 'منتهية منذ ' + days(-left, 'يومين') : 'تنتهي اليوم' });
     }
     const time = v => new Intl.DateTimeFormat('ar-EG-u-ca-gregory-nu-latn', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(v));
 
@@ -131,7 +129,7 @@
     }
 
     // ===== الدخول والاتصال =====
-    // الجلسة بتتحفظ في التبويب ده بس، وبتتمسح لما يتقفل
+    // تُحفظ الجلسة في هذا التبويب فقط، وتُحذف عند إغلاقه
     let session = JSON.parse(sessionStorage.getItem('recruitment-session') || 'null');
     function setSession(s) {
         session = s && { access_token: s.access_token, refresh_token: s.refresh_token };
@@ -148,7 +146,7 @@
         setSession(await res.json());
         return 0;
     }
-    // طلب واحد للتجديد حتى لو كذا طلب لقوا الجلسة منتهية في نفس اللحظة
+    // طلب تجديد واحد حتى لو وجدت عدة طلبات الجلسة منتهية في اللحظة نفسها
     let refreshing = null;
     const refresh = () => refreshing ??= signIn('refresh_token', { refresh_token: session.refresh_token }).finally(() => refreshing = null);
 
@@ -159,7 +157,7 @@
             res = await fetch(SUPABASE_URL + path, { ...options,
                 headers: { apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: 'Bearer ' + sentToken, ...options.headers } });
         } catch {
-            throw new Error('مفيش اتصال. تأكد من الإنترنت وحاول تاني.');
+            throw new Error('لا يوجد اتصال. تحقق من الإنترنت وحاول مرة أخرى.');
         }
         if (res.ok) return res;
         const problem = await res.json().catch(() => ({}));
@@ -168,10 +166,10 @@
             if (retry && session && (session.access_token !== sentToken || await refresh() === 0)) return api(path, options, false);
             setSession(null);
             show('login');
-            throw new Error('الجلسة انتهت. ادخل تاني.');
+            throw new Error('انتهت الجلسة. سجّل الدخول من جديد.');
         }
-        // رسائل القاعدة العربية بتتعرض زي ما هي، وأي حاجة تانية رسالة عامة
-        throw new Error(/[\u0600-\u06ff]/.test(problem.message || '') ? problem.message : 'حصلت مشكلة في النظام (' + res.status + ').');
+        // تُعرض رسائل القاعدة العربية كما هي، وما عداها برسالة عامة
+        throw new Error(/[\u0600-\u06ff]/.test(problem.message || '') ? problem.message : 'حدثت مشكلة في النظام (' + res.status + ').');
     }
     const select = async query => (await api('/rest/v1/' + query)).json();
     async function call(name, args = {}) {
@@ -181,19 +179,27 @@
     }
 
     // ===== البيانات =====
-    // كل دور ليه شاشته. القاعدة نفسها بتمنع كل دور عن بيانات التاني، مش الصفحة بس
+    // لكل دور شاشته. قاعدة البيانات نفسها تحجب عن كل دور بيانات الآخر، لا الصفحة وحدها
     const ROLES = {
         accountant: { name: 'المحاسب', tabs: [['new', 'جديدة'], ['accepted', 'مقبولة'], ['rejected', 'مرفوضة']] },
-        housing: { name: 'مسؤول التسكين', tabs: [['tasks', 'تحت التجهيز'], ['done', 'خلصت']] }
+        housing: { name: 'مسؤول التسكين', tabs: [['tasks', 'قيد التجهيز'], ['done', 'مكتملة']] },
+        manager: { name: 'المدير', tabs: [['new', 'جديدة'], ['tasks', 'قيد التجهيز'], ['done', 'مكتملة'], ['rejected', 'مرفوضة']] }
     };
     const TASKS = 5;
     let roles = [], role = null, tab = null, requests = [], housings = [], supervisors = [];
     const doneCount = o => [o.housing_id, o.bed_confirmed, o.safety_uniform, o.safety_shoes, o.supervisor_code].filter(Boolean).length;
-    const tabOf = r => role === 'accountant' ? r.status : doneCount(r) === TASKS ? 'done' : 'tasks';
+    const tabOf = r => role === 'accountant' || role === 'manager' && r.status !== 'accepted' ? r.status : doneCount(r) === TASKS ? 'done' : 'tasks';
 
     async function load() {
         if (role === 'accountant') {
             requests = await select('worker_requests?select=*&order=created_at.asc');
+        } else if (role === 'manager') {
+            let all, tasks;
+            [all, tasks, supervisors, housings] = await Promise.all([select('worker_requests?select=*&order=created_at.asc'), call('manager_tasks'),
+                call('list_supervisors'), select('housings?select=id,name&order=name.asc')]);
+            deletePendingPhotos().catch(() => {});
+            const byId = new Map(tasks.map(x => [x.id, x]));
+            requests = all.map(r => ({ ...r, ...byId.get(r.id) }));
         } else {
             [requests, supervisors, housings] = await Promise.all([
                 call('housing_queue'), call('list_supervisors'), select('housings?select=id,name&order=name.asc')]);
@@ -215,7 +221,7 @@
         if (id !== 'detail') $('detail').replaceChildren();
     }
 
-    // تنفيذ عملية: بيقفل الزرار لحد ما تخلص وبيعرض الخطأ
+    // تنفيذ عملية: يُعطَّل الزر إلى أن تنتهي، ويُعرض الخطأ إن وُجد
     async function run(button, action) {
         say('');
         if (button) button.disabled = true;
@@ -240,11 +246,11 @@
             return b;
         }));
         const rows = requests.filter(r => tabOf(r) === tab).map(r => el('button', { type: 'button', className: 'row', onclick: () => { say(''); showDetail(r.id); } },
-            el('span', {}, r.name, el('small', { textContent: `${r.nationality || ''} · ${role === 'housing' ? 'اتقبل ' + time(r.accepted_at) : 'وصل الطلب ' + time(r.created_at)}` }),
+            el('span', {}, r.name, el('small', { textContent: `${r.nationality || ''} · ${role === 'housing' ? 'تاريخ القبول: ' + time(r.accepted_at) : 'تاريخ الطلب: ' + time(r.created_at)}` }),
                 r.iqama_end ? el('small', {}, 'الإقامة: ', iqamaDays(r.iqama_end)) : null),
             r.employee_code ? el('span', { className: 'tag' }, el('span', { className: 'code', textContent: r.employee_code }),
-                role === 'housing' ? ` · ${doneCount(r)} من ${TASKS}` : null) : null));
-        $('rows').replaceChildren(...rows.length ? rows : [el('p', { className: 'empty', textContent: 'مفيش طلبات هنا.' })],
+                role !== 'accountant' ? ` · ${doneCount(r)} من ${TASKS}` : null) : null));
+        $('rows').replaceChildren(...rows.length ? rows : [el('p', { className: 'empty', textContent: 'لا توجد طلبات هنا.' })],
             el('button', { type: 'button', className: 'plain wide', textContent: 'تحديث', onclick: e => run(e.target, async () => { await load(); showList(); }) }));
     }
 
@@ -256,45 +262,134 @@
     }
     function photo(title, file) {
         const holder = el('div', {}, el('p', { textContent: 'جارٍ تحميل الصورة...' }));
-        if (!file) holder.textContent = 'مفيش صورة.';
+        if (!file) holder.textContent = 'لا توجد صورة.';
         else api('/storage/v1/object/authenticated/worker-documents/' + encodeURIComponent(file)).then(r => r.blob()).then(blob => {
             if (!holder.isConnected) return;
             const url = URL.createObjectURL(blob);
             photoUrls.push(url);
             holder.replaceChildren(el('button', { type: 'button', title: 'تكبير', onclick: () => { $('viewer').firstChild.src = url; $('viewer').showModal(); } },
                 el('img', { src: url, alt: title })));
-        }).catch(e => { holder.textContent = 'الصورة ماتحملتش. ' + e.message; });
+        }).catch(e => { holder.textContent = 'تعذّر تحميل الصورة. ' + e.message; });
         return el('div', {}, el('span', { className: 'label', textContent: title }), holder);
     }
     $('viewer').querySelector('button').onclick = () => $('viewer').close();
 
+    const factList = facts => el('dl', {}, ...facts.map(([k, v, ltr, more]) => el('div', {}, el('dt', { textContent: k }),
+        el('dd', {}, el('span', { className: ltr ? 'code' : '', textContent: v || '—' }), more && el('div', {}, more)))));
+    const crafts = r => (r.crafts || []).map(c => c === 'غير ذلك' && r.craft_other ? r.craft_other : c).join('، ');
+
     function showDetail(id) {
         const r = requests.find(x => x.id === id);
         show('detail');
-        const accountant = role === 'accountant';
-        const facts = accountant ? [['الاسم بالعربي', r.name], ['الاسم بالإنجليزي', r.name_en], ['الجنسية', r.nationality], ['رقم الجوال', r.phone, true],
-            ['الإيميل', r.email, true], ['المؤهل', r.qualification],
+        const accountant = role === 'accountant', manager = role === 'manager';
+        const facts = accountant || manager ? [['الاسم بالعربية', r.name], ['الاسم بالإنجليزية', r.name_en], ['الجنسية', r.nationality], ['رقم الجوال', r.phone, true],
+            ['البريد الإلكتروني', r.email, true], ['المؤهل', r.qualification],
             ['رقم الإقامة', r.iqama_no, true], ['نهاية الإقامة', date(r.iqama_end), false, iqamaDays(r.iqama_end)], ['مهنة الإقامة', r.iqama_profession],
-            ['نهاية الجواز', date(r.passport_end)], ['موعد الوصول', date(r.arrival_date)], ['بيعرف يسوق؟', r.is_driver], ['رخصة؟', r.has_license],
-            ['مقاس زي السلامة', r.uniform_size], ['مقاس الحذاء', r.shoe_size]]
-            : [['الاسم بالعربي', r.name], ['الاسم بالإنجليزي', r.name_en], ['الجنسية', r.nationality], ['رقم الجوال', r.phone, true],
+            ['نهاية جواز السفر', date(r.passport_end)], ['موعد الوصول', date(r.arrival_date)], ['هل يعرف القيادة؟', r.is_driver], ['هل لديه رخصة قيادة؟', r.has_license],
+            ['هل عمل في أعمال الكهرباء سابقًا؟', r.electrical_experience], ['الحِرَف الأخرى التي يتقنها', crafts(r)],
+            ['مقاس زي السلامة', r.uniform_size], ['مقاس الحذاء', r.shoe_size],
+            ...(manager && r.status === 'accepted' ? [['نوع الكفالة', { A: 'على الكفالة (A)', O: 'كفالة خارجية (O)' }[r.sponsorship]], ['تاريخ القبول', time(r.accepted_at)]] : [])]
+            : [['الاسم بالعربية', r.name], ['الاسم بالإنجليزية', r.name_en], ['الجنسية', r.nationality], ['رقم الجوال', r.phone, true],
             ['موعد الوصول', date(r.arrival_date)], ['مقاس زي السلامة', r.uniform_size], ['مقاس الحذاء', r.shoe_size]];
         $('detail').replaceChildren(...[
-            el('button', { type: 'button', className: 'plain', textContent: 'رجوع للقائمة', onclick: () => { say(''); showList(); } }),
+            el('button', { type: 'button', className: 'plain', textContent: 'العودة إلى القائمة', onclick: () => { say(''); showList(); } }),
             el('p', {}),
             el('div', { className: 'card row' }, el('h2', { textContent: r.name }),
                 r.employee_code ? el('span', { className: 'tag code', textContent: r.employee_code }) : null),
-            accountant ? null : tasksCard(r),
-            accountant && r.status === 'accepted' ? acceptedCard(r) : null,
-            r.status === 'rejected' ? el('p', { className: 'notice bad', textContent: 'مرفوض. ' + (r.reject_reason ? 'السبب: ' + r.reject_reason : 'من غير سبب مكتوب.') }) : null,
+            (accountant || manager) && r.status === 'accepted' ? acceptedCard(r) : null,
+            role === 'housing' || manager && r.status === 'accepted' ? tasksCard(r) : null,
+            r.status === 'rejected' ? el('p', { className: 'notice bad', textContent: 'الطلب مرفوض. ' + (r.reject_reason ? 'السبب: ' + r.reject_reason : 'لم يُذكر سبب.') }) : null,
             el('div', { className: 'card' }, el('h3', { textContent: 'البيانات' }),
-                el('dl', {}, ...facts.map(([k, v, ltr, more]) => el('div', {}, el('dt', { textContent: k }), el('dd', {}, el('span', { className: ltr ? 'code' : '', textContent: v || '—' }), more && el('div', {}, more)))))),
-            accountant ? el('div', { className: 'card' }, el('h3', { textContent: 'الصور' }),
-                el('div', { className: 'photos' }, photo('الإقامة', r.iqama_photo), photo('الجواز', r.passport_photo),
+                factList(facts), manager ? el('p', {}) : null,
+                manager ? el('button', { type: 'button', className: 'plain wide', textContent: 'تعديل البيانات', onclick: e => {
+                    const card = editCard(r);
+                    e.target.closest('.card').replaceWith(card);
+                    card.scrollIntoView();
+                } }) : null),
+            accountant || manager ? el('div', { className: 'card' }, el('h3', { textContent: 'الصور' }),
+                el('div', { className: 'photos' }, photo('الإقامة', r.iqama_photo), photo('جواز السفر', r.passport_photo),
+                    r.license_photo ? photo('رخصة القيادة', r.license_photo) : null,
                     r.qualification_photo ? photo('المؤهل', r.qualification_photo) : null)) : null,
-            ...(accountant && r.status === 'new' ? decisionCards(r) : [])
+            ...((accountant || manager) && r.status === 'new' ? decisionCards(r) : []),
+            manager ? deleteCard(r) : null
         ].filter(Boolean));
         scrollTo(0, 0);
+    }
+
+    // ===== المدير =====
+    const YES_NO = ['نعم', 'لا'];
+    const CRAFTS = ['حداد لحام', 'حداد مسلح', 'نجار مسلح', 'نجار أبواب', 'بناء', 'مبلط', 'دهان', 'غير ذلك', 'لا يوجد'];
+    // [الحقل، الاسم، النوع أو الخيارات، إلزامي]
+    const EDITABLE = [['name', 'الاسم بالعربية', 'text', true], ['name_en', 'الاسم بالإنجليزية', 'ltr', true], ['nationality', 'الجنسية', 'text'], ['phone', 'رقم الجوال', 'ltr', true],
+        ['email', 'البريد الإلكتروني', 'ltr'], ['qualification', 'المؤهل', ['Matric', 'FA', 'FSC', 'I Com', 'B Com', 'DAE', 'BS', 'SSC', 'HSC', 'Diploma', 'لا يوجد']],
+        ['iqama_no', 'رقم الإقامة', 'ltr', true], ['iqama_end', 'نهاية الإقامة', 'date'], ['iqama_profession', 'مهنة الإقامة', 'text'], ['passport_end', 'نهاية جواز السفر', 'date'],
+        ['arrival_date', 'موعد الوصول', 'date'], ['is_driver', 'هل يعرف القيادة؟', YES_NO], ['has_license', 'هل لديه رخصة قيادة؟', YES_NO],
+        ['electrical_experience', 'هل عمل في أعمال الكهرباء سابقًا؟', YES_NO], ['uniform_size', 'مقاس زي السلامة', ['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL']], ['shoe_size', 'مقاس الحذاء', 'ltr']];
+
+    function editCard(r) {
+        const inputs = {};
+        const nodes = EDITABLE.map(([f, text, type, required]) => {
+            // القيمة القديمة تبقى خيارًا ولو لم تكن في القائمة
+            const input = inputs[f] = Array.isArray(type)
+                ? el('select', {}, new Option('غير محدد', ''), ...[...new Set([...type, r[f]])].filter(Boolean).map(v => new Option(v, v)))
+                : el('input', { type: type === 'date' ? 'date' : 'text', maxLength: 150, dir: type === 'text' ? 'auto' : 'ltr', required: !!required });
+            input.value = r[f] ?? '';
+            return field('edit-' + f, text, input);
+        });
+        const boxes = CRAFTS.map(c => el('input', { type: 'checkbox', value: c, checked: (r.crafts || []).includes(c) }));
+        const other = el('input', { maxLength: 100, value: r.craft_other ?? '' });
+        const otherField = field('edit-craft_other', 'حرفة أخرى', other);
+        const sync = e => {
+            // "لا يوجد" لا يجتمع مع حرفة أخرى
+            if (e?.target.checked) for (const b of boxes) if ((b.value === 'لا يوجد') !== (e.target.value === 'لا يوجد')) b.checked = false;
+            otherField.hidden = !boxes.some(b => b.checked && b.value === 'غير ذلك');
+        };
+        boxes.forEach(b => { b.onchange = sync; });
+        sync();
+        const save = el('button', { className: 'wide', textContent: 'حفظ البيانات' });
+        return el('form', { className: 'card', onsubmit: e => {
+            e.preventDefault();
+            run(save, async () => {
+                const data = Object.fromEntries(Object.entries(inputs).map(([f, input]) => [f, input.value.trim() || null]));
+                const chosen = boxes.filter(b => b.checked).map(b => b.value);
+                data.crafts = chosen.length ? chosen : null;
+                data.craft_other = otherField.hidden ? null : other.value.trim() || null;
+                await call('update_worker_request', { p_id: r.id, p_data: data });
+                await load();
+                showDetail(r.id);
+                say('تم حفظ البيانات.', 'good');
+            });
+        } }, el('h3', { textContent: 'تعديل البيانات' }), ...nodes,
+            el('span', { className: 'label', textContent: 'الحِرَف الأخرى التي يتقنها' }), el('div', { className: 'pair' }, ...boxes.map(b => el('label', { className: 'choice' }, b, b.value))),
+            otherField, el('div', { className: 'pair' }, save, el('button', { type: 'button', className: 'plain', textContent: 'إلغاء', onclick: () => { say(''); showDetail(r.id); } })));
+    }
+
+    // تحذف الصفحة صور الطلبات المحذوفة. ما يتعذّر حذفه يبقى مسجلًا وتُعاد محاولته عند فتح الشاشة. تعيد عدد الصور المتبقية
+    async function deletePendingPhotos() {
+        const files = await call('pending_photo_deletions');
+        if (!files.length) return 0;
+        await api('/storage/v1/object/worker-documents', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: files }) });
+        return (await call('pending_photo_deletions')).length;
+    }
+
+    function deleteCard(r) {
+        const code = el('input', { dir: 'ltr', autocomplete: 'off' });
+        const confirm = el('button', { type: 'button', className: 'danger', textContent: 'نعم، احذف نهائيًا', onclick: () => run(confirm, async () => {
+            await call('delete_worker_request', { p_id: r.id, p_employee_code: r.employee_code ? code.value.trim() : null });
+            const left = await deletePendingPhotos().catch(() => -1);
+            requests = requests.filter(x => x.id !== r.id);
+            showList();
+            if (left) say('حُذف الطلب، لكن تعذّر حذف بعض صوره. ستُعاد المحاولة عند فتح الشاشة مرة أخرى.');
+            else say('تم حذف الطلب وصوره نهائيًا.', 'good');
+        }) });
+        const box = el('div', { hidden: true },
+            el('p', { className: 'notice bad', textContent: r.employee_code
+                ? 'سيُحذف الطلب وصوره، ومعه سجل العامل في جدول العمال ومهامه وعهدته. لا يمكن التراجع عن الحذف.'
+                : 'سيُحذف الطلب وصوره. لا يمكن التراجع عن الحذف.' }),
+            r.employee_code ? field('delete-code', `للتأكيد اكتب الرقم الوظيفي: \u2066${r.employee_code}\u2069`, code) : null,
+            el('div', { className: 'pair' }, confirm, el('button', { type: 'button', className: 'plain', textContent: 'إلغاء', onclick: () => { box.hidden = true; start.hidden = false; } })));
+        const start = el('button', { type: 'button', className: 'danger wide', textContent: 'حذف الطلب نهائيًا', onclick: () => { box.hidden = false; start.hidden = true; } });
+        return el('div', { className: 'card' }, el('h3', { textContent: 'الحذف' }), start, box);
     }
 
     // ===== المحاسب =====
@@ -303,10 +398,10 @@
     const field = (id, text, input, hint) => el('div', { className: 'field' }, el('label', { htmlFor: id, textContent: text }), Object.assign(input, { id }),
         hint ? el('p', { className: 'hint', textContent: hint }) : null);
 
-    // 1600 تلقائي، 1700 لو بيعرف يسوق، 1800 لو بيعرف يسوق ومعاه رخصة
+    // 1600 تلقائيًا، و1700 لمن يعرف القيادة، و1800 لمن يعرف القيادة ولديه رخصة
     const defaultSalary = r => r.is_driver !== 'نعم' ? 1600 : r.has_license === 'نعم' ? 1800 : 1700;
 
-    // خانات المحاسب، مشتركة بين القبول والتعديل بعده
+    // حقول المحاسب، مشتركة بين القبول والتعديل بعده
     function accountantFields(r) {
         let debt = r.has_debt ?? null, signed = r.start_signed ?? null;
         const salary = el('input', { type: 'number', min: 1, max: 100000, step: 'any', inputMode: 'decimal', dir: 'ltr', value: r.salary ?? defaultSalary(r) });
@@ -317,11 +412,11 @@
         const setDebt = v => () => { debt = v; debtBox.hidden = !v; };
         return {
             nodes: [
-                field('salary', 'الراتب (ريال)', salary, `الراتب التلقائي ${defaultSalary(r)} (بيعرف يسوق: ${r.is_driver || '—'}، رخصة: ${r.has_license || '—'})، وتقدر تعدله.`),
-                el('span', { className: 'label', textContent: 'هل هيتسجل عليه مديونيات؟' }),
+                field('salary', 'الراتب (ريال)', salary, `الراتب التلقائي ${defaultSalary(r)} (يعرف القيادة: ${r.is_driver || '—'}، لديه رخصة: ${r.has_license || '—'})، ويمكنك تعديله.`),
+                el('span', { className: 'label', textContent: 'هل ستُسجَّل عليه مديونيات؟' }),
                 el('div', { className: 'pair' }, choice('debt', 'yes', 'نعم', debt === true, setDebt(true)), choice('debt', 'no', 'لا', debt === false, setDebt(false))),
                 debtBox,
-                el('span', { className: 'label', textContent: 'هل العامل وقع مباشرة العمل؟' }),
+                el('span', { className: 'label', textContent: 'هل وقّع العامل مباشرة العمل؟' }),
                 el('div', { className: 'pair' }, choice('signed', 'yes', 'نعم', signed === true, () => { signed = true; }), choice('signed', 'no', 'لا', signed === false, () => { signed = false; })),
                 field('notes', 'ملاحظات (اختياري)', notes)
             ],
@@ -334,13 +429,13 @@
     }
 
     function decisionCards(r) {
-        let sponsorship = 'O'; // الموظف الجديد بييجي تلقائي على كفالة خارجية
+        let sponsorship = 'O'; // الموظف الجديد على كفالة خارجية تلقائيًا
         const details = accountantFields(r);
-        const approve = el('button', { type: 'button', className: 'wide', textContent: 'قبول وإرسال لمسؤول التسكين', onclick: () => run(approve, async () => {
+        const approve = el('button', { type: 'button', className: 'wide', textContent: 'قبول وإرسال إلى مسؤول التسكين', onclick: () => run(approve, async () => {
             const code = await call('approve_worker_request', { p_sponsorship: sponsorship, ...details.values() });
             await load();
             showDetail(r.id);
-            say(`تم القبول، والموظف وصل لمسؤول التسكين. الرقم الوظيفي: \u2066${code}\u2069`, 'good');
+            say(`تم القبول، وأُرسل الموظف إلى مسؤول التسكين. الرقم الوظيفي: \u2066${code}\u2069`, 'good');
         }) });
         const sponsor = (value, text) => choice('sponsorship', value, text, value === sponsorship, () => { sponsorship = value; });
         const reason = el('input', { id: 'reason', maxLength: 500 });
@@ -349,7 +444,7 @@
             await load();
             tab = 'new';
             showList();
-            say('الطلب اترفض.', 'good');
+            say('تم رفض الطلب.', 'good');
         }) });
         return [
             el('div', { className: 'card' }, el('h3', { textContent: 'القبول' }), ...details.nodes,
@@ -366,7 +461,7 @@
             await call('save_accountant_details', details.values());
             await load();
             showDetail(r.id);
-            say('اتحفظ.', 'good');
+            say('تم الحفظ.', 'good');
         }) });
         return el('div', { className: 'card' }, el('h3', { textContent: 'الراتب والمديونيات ومباشرة العمل' }), ...details.nodes, save);
     }
@@ -377,19 +472,19 @@
             const input = el('input', { type: 'checkbox', checked: !!checked });
             return [input, el('label', { className: 'choice' }, input, text)];
         };
-        const issued = on => on ? ` · مسجل عهدة عليه بتاريخ ${date(on)}` : '';
+        const issued = on => on ? ` · مسجّل عهدةً عليه بتاريخ ${date(on)}` : '';
         const [bed, bedRow] = check('تأكيد وجود سرير', r.bed_confirmed);
         const [uniform, uniformRow] = check(`استلام زي السلامة (مقاس ${r.uniform_size || '—'})${issued(r.uniform_issued_on)}`, r.safety_uniform);
         const [shoes, shoesRow] = check(`استلام حذاء السلامة (مقاس ${r.shoe_size || '—'})${issued(r.shoes_issued_on)}`, r.safety_shoes);
 
         const housing = el('select', {});
         const fillHousing = value => {
-            housing.replaceChildren(new Option('اختار السكن', ''), ...housings.map(h => new Option(h.name, h.id)));
+            housing.replaceChildren(new Option('اختر السكن', ''), ...housings.map(h => new Option(h.name, h.id)));
             housing.value = value ?? '';
             bed.disabled = !housing.value;
         };
         fillHousing(r.housing_id);
-        // السرير بيتأكد لسكن معين، فلو السكن اتغير لازم يتأكد من جديد
+        // يُؤكَّد السرير لسكن معيّن، فإذا تغيّر السكن وجب تأكيده من جديد
         housing.onchange = () => { bed.checked = false; bed.disabled = !housing.value; };
 
         const newName = el('input', { id: 'new-housing', maxLength: 100, placeholder: 'اسم سكن جديد' });
@@ -402,7 +497,7 @@
             newName.value = '';
         }) });
 
-        const supervisor = el('select', {}, new Option('اختار المشرف', ''), ...supervisors.map(s => new Option(s.name, s.code)));
+        const supervisor = el('select', {}, new Option('اختر المشرف', ''), ...supervisors.map(s => new Option(s.name, s.code)));
         supervisor.value = r.supervisor_code ?? '';
 
         const save = el('button', { type: 'button', className: 'wide', textContent: 'حفظ المهام', onclick: () => run(save, async () => {
@@ -411,7 +506,7 @@
             await load();
             showDetail(r.id);
             const n = doneCount(requests.find(x => x.id === r.id));
-            say(n === TASKS ? 'اتحفظ. كل المهام خلصت.' : `اتحفظ. ${n} من ${TASKS} مهام خلصت.`, 'good');
+            say(n === TASKS ? 'تم الحفظ. اكتملت كل المهام.' : `تم الحفظ. المهام المكتملة: ${n} من ${TASKS}.`, 'good');
         }) });
         return el('div', { className: 'card' }, el('h3', { textContent: `قائمة المهام (${doneCount(r)} من ${TASKS})` }),
             field('housing', 'السكن', housing),
@@ -420,7 +515,6 @@
     }
 
     // ===== البداية =====
-    $('test-banner').hidden = !TEST_MODE;
     $('offline-banner').hidden = connected;
     $('login-button').disabled = !connected;
     $('login').addEventListener('submit', e => {
@@ -430,9 +524,9 @@
             try {
                 status = await signIn('password', { email: $('email').value.trim(), password: $('password').value });
             } catch {
-                throw new Error('مفيش اتصال. تأكد من الإنترنت وحاول تاني.');
+                throw new Error('لا يوجد اتصال. تحقق من الإنترنت وحاول مرة أخرى.');
             }
-            if (status) throw new Error(status === 400 ? 'الإيميل أو كلمة السر غلط.' : 'الدخول مش شغال دلوقتي (' + status + ').');
+            if (status) throw new Error(status === 400 ? 'البريد الإلكتروني أو كلمة المرور غير صحيحة.' : 'تسجيل الدخول غير متاح حاليًا (' + status + ').');
             $('password').value = '';
             await open();
         });
@@ -440,7 +534,7 @@
     async function open() {
         try {
             roles = await call('my_roles');
-            if (!roles.length) throw new Error('الحساب ده لسه مالوش دور (محاسب أو مسؤول تسكين).');
+            if (!roles.length) throw new Error('لم يُحدَّد دور لهذا الحساب بعد (مدير أو محاسب أو مسؤول تسكين).');
             await setRole(roles[0]);
         } catch (e) {
             setSession(null);
