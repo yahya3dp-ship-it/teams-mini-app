@@ -1,8 +1,12 @@
 -- ============================================================
--- ربط برنامج الوثائق بقاعدة نظام الفرق  |  documents  |  الإصدار v1.1  |  2026-12-27
+-- ربط برنامج الوثائق بقاعدة نظام الفرق  |  documents  |  الإصدار v1.2  |  2026-12-27
 -- يُشغّل بعد recruitment_v2.5.sql، على القاعدة نفسها التي يعمل عليها نظام الفرق.
 --
--- الجديد في v1.1 عن v1.0: إصلاح توقف «تأكيد النقل» بالخطأ 400. يحل هذا الملف محل v1.0، ويُشغّل فوقه مباشرة.
+-- الجديد في v1.2 عن v1.1 (يحل محله، ويُشغّل فوقه مباشرة):
+--   * حذف البيانات التجريبية من برنامج الوثائق v3.4 (بحساب المدير): تُعرض السجلات أولًا، ولا يُحذف إلا ما يختاره ويؤكده.
+--     العمال المنقولون من الجدول لا يظهرون فيها ولا يُحذفون منها.
+--   * سبب عدم نقل العامل يوضح المطلوب: أي خانة فارغة، ومن يحمل الرقم الوظيفي نفسه.
+--   * إعادة النقل لا تُرجع سجل عمالة مشاركة حُذف من القاعدة.
 --
 -- ما الذي يضيفه:
 --   * سجل واحد لكل عامل في جدول العمال الحالي، مع أعمدة فصيلة الدم وحالة البطاقة وحرف التسلسل وملاحظات الوثائق.
@@ -10,7 +14,7 @@
 --   * دور جديد: مسؤول الوثائق. لا يرى الراتب ولا المديونيات ولا ملاحظات المحاسب ولا الصور ولا الجوال ولا السكن.
 --   * نقل بيانات Google Sheets من داخل برنامج الوثائق v3.0 (بحساب المدير): تقرير أولًا، ثم حفظ بعد التأكيد، مع إمكان التراجع.
 --
--- هذا الملف وحده لا ينقل أي بيانات، ولا يغيّر بيانات العمال الحاليين، ولا يحذف شيئًا.
+-- تشغيل هذا الملف وحده لا ينقل أي بيانات، ولا يغيّر بيانات العمال الحاليين، ولا يحذف شيئًا.
 --
 -- يجب تحديد دور كل حساب بعد هذا الملف:
 --     select private.add_staff('البريد الإلكتروني', 'مسؤول الوثائق');
@@ -156,10 +160,44 @@ alter table public.documents_settings       enable row level security;
 revoke all on public.documents_shared_workers, public.documents_settings from public, anon, authenticated;
 revoke all on sequence public.workers_documents_position_seq from public, anon, authenticated;
 
+-- نسخة من نصوص السجلات التي حُذفت من شاشة «حذف البيانات التجريبية» (الصور لا نسخة لها)
+create table if not exists private.documents_deleted (
+  id   bigint generated always as identity primary key,
+  at   timestamptz not null default now(),
+  by   uuid,
+  key  text not null,
+  data jsonb not null
+);
+
 -- 4) أدوات التحويل بين صيغة برنامج الوثائق وأعمدة القاعدة
 create or replace function private.documents_clean_id(p text) returns text
 language sql immutable set search_path = '' as $$
   select nullif(regexp_replace(translate(p, '٠١٢٣٤٥٦٧٨٩''', '0123456789'), '[[:space:]]', '', 'g'), '');
+$$;
+
+-- لمقارنة اسمين كُتبا بطريقتين: مسافات أو همزات أو تشكيل
+create or replace function private.documents_name_key(p text) returns text
+language sql immutable set search_path = '' as $$
+  select translate(regexp_replace(coalesce(p, ''), '[[:space:]\u064B-\u0652\u0640]', '', 'g'), 'أإآةى', 'اااهي');
+$$;
+
+-- الجداول التي تشير إلى العمال. owned: السطر يخص العامل وحده (عمود worker_code)، فيُحذف مع سجله التجريبي
+create or replace function private.documents_worker_links() returns table (tbl regclass, col name, owned boolean)
+language sql stable set search_path = '' as $$
+  select l.tbl, l.col, l.col = 'worker_code' and l.tbl::oid not in (
+           select k.oid from pg_catalog.pg_class k where k.relnamespace = 'public'::regnamespace and k.relname in ('vehicles', 'teams', 'supervisors', 'items'))
+    from (
+      select c.oid::regclass as tbl, a.attname as col
+        from pg_catalog.pg_class c join pg_catalog.pg_attribute a on a.attrelid = c.oid
+       where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') and not c.relispartition
+         and a.attname = 'worker_code' and not a.attisdropped
+      union
+      select c.conrelid::regclass, a.attname
+        from pg_catalog.pg_constraint c join pg_catalog.pg_class k on k.oid = c.conrelid and not k.relispartition
+        join pg_catalog.pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
+       where c.contype = 'f' and c.confrelid = 'public.workers'::regclass
+         and (select f.attname from pg_catalog.pg_attribute f where f.attrelid = c.confrelid and f.attnum = c.confkey[1]) = 'code'
+    ) l;
 $$;
 
 -- '' تعني خانة فارغة. وما ليس تاريخًا ميلاديًا صحيحًا يُرفض
@@ -432,9 +470,12 @@ begin
     elsif w.code is not null and by_code.code is not null and w.code <> by_code.code then
       problem := format('رقم الإقامة للعامل %s، والرقم الوظيفي للعامل %s في نظام الفرق', w.code, by_code.code);
     elsif w.code is null and by_code.code is not null and v_iqama is not null and private.documents_clean_id(by_code.iqama_no) is not null then
-      problem := 'الرقم الوظيفي مستخدم في نظام الفرق لعامل آخر برقم إقامة مختلف';
+      problem := format('الرقم الوظيفي %s مسجّل في نظام الفرق للعامل «%s» برقم إقامة مختلف. إن كان سجله تجريبيًا فاحذفه، وإلا فصحّح الرقم', v_code, by_code.name);
+    elsif w.code is null and by_code.code is not null and by_code.documents_updated_at is null and coalesce(btrim(x.j ->> 'name'), '') <> ''
+          and private.documents_name_key(x.j ->> 'name') <> private.documents_name_key(by_code.name) then
+      problem := format('الرقم الوظيفي %s مسجّل في نظام الفرق باسم مختلف «%s». إن كان سجله تجريبيًا فاحذفه، وإن كان العامل نفسه فوحّد الاسم', v_code, by_code.name);
     elsif w.code is null and by_code.code is null and v_code is null then
-      problem := 'بلا رقم وظيفي';
+      problem := 'خانة «الرقم الوظيفي» (العمود E) فارغة في الجدول';
     elsif w.code is null and by_code.code is null and char_length(v_code) > 30 then
       problem := 'الرقم الوظيفي أطول من المسموح';
     elsif w.code is null and by_code.code is null and exists (
@@ -535,7 +576,9 @@ begin
   select coalesce(jsonb_agg(to_jsonb(p) order by p.row_no), '[]') into v_plan from private.documents_plan(p_data -> 'workers') p;
   select coalesce(jsonb_agg(c.v), '[]') into v_shared
     from (select private.documents_shared_columns(e) as v from jsonb_array_elements(coalesce(p_data -> 'sharedWorkers', '[]')) e) c
-   where not exists (select 1 from public.documents_shared_workers s where s.id = c.v ->> 'id');
+   where not exists (select 1 from public.documents_shared_workers s where s.id = c.v ->> 'id')
+     and not exists (select 1 from private.documents_import_rows d join private.documents_imports i on i.id = d.import_id
+                      where d.kind = 'shared' and d.key = c.v ->> 'id' and i.undone_at is null); -- نُقل من قبل ثم حُذف
   if (select count(distinct e ->> 'id') <> count(*) from jsonb_array_elements(v_shared) e) then
     raise exception 'في العمالة المشاركة سجلان بالمعرّف نفسه.';
   end if;
@@ -631,15 +674,7 @@ begin
       restored := restored + 1;
     else
       v_used := exists (select 1 from public.worker_requests q where q.employee_code = w.code);
-      for t in
-        select c.oid::regclass as tbl, a.attname as col from pg_catalog.pg_class c join pg_catalog.pg_attribute a on a.attrelid = c.oid
-         where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') and a.attname = 'worker_code' and not a.attisdropped
-        union
-        select c.conrelid::regclass, a.attname
-          from pg_catalog.pg_constraint c join pg_catalog.pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
-         where c.contype = 'f' and c.confrelid = 'public.workers'::regclass
-           and (select f.attname from pg_catalog.pg_attribute f where f.attrelid = c.confrelid and f.attnum = c.confkey[1]) = 'code'
-      loop
+      for t in select * from private.documents_worker_links() loop
         exit when v_used;
         execute format('select exists (select 1 from %s where %I::text = $1)', t.tbl, t.col) into v_used using w.code;
       end loop;
@@ -664,25 +699,188 @@ begin
   return jsonb_build_object('restored', restored, 'removed', removed, 'kept', kept);
 end $$;
 
--- 8) صلاحيات استدعاء الأوامر (كل أمر يتحقق من الدور داخله أيضًا)
+-- 8) حذف البيانات التجريبية
+-- الأمثلة المكتوبة داخل برنامج الوثائق نفسه، وقد تكون وصلت إلى الجدول ومنه إلى القاعدة. تُعرف بالاسم ورقم الإقامة معًا
+create or replace function private.documents_is_sample(p_name text, p_iqama text) returns boolean
+language sql immutable set search_path = '' as $$
+  select exists (select 1 from (values
+      ('أحمد محمود السالم', '2412345678'), ('محمد عبد الله القحطاني', '2498765432'), ('طارق حسين العمري', '2455667788'),
+      ('سعيد راشد الدوسري', '2433445566'), ('خالد إبراهيم الزهراني', '2477889900'),
+      ('عمر سليمان الحربي', '2488112233'), ('فيصل ناصر المطيري', '2499001122')) s (name, iqama)
+    where s.iqama = private.documents_clean_id(p_iqama) and private.documents_name_key(s.name) = private.documents_name_key(p_name));
+$$;
+
+-- السجلات التي يمكن أن تكون تجريبية: كل ما لم يأت من جدول Google، والأمثلة المدمجة أينما كانت.
+-- stamp بصمة لمحتوى السجل وما يرتبط به: لا يُحذف سجل تغيّر بعد عرضه
+create or replace function private.documents_test_rows() returns table (key text, stamp text, item jsonb, code text, requests uuid[], photos text[])
+language plpgsql stable set search_path = '' as $$
+declare
+  t       record;
+  v_links jsonb := '[]';
+  v_part  jsonb;
+  v_label text;
+begin
+  for t in select * from private.documents_worker_links() loop
+    v_label := case t.tbl::oid when 'public.worker_issues'::regclass then 'العهدة المستهلكة'
+      when coalesce(to_regclass('public.daily_assignments')::oid, 0) then 'التوزيع اليومي'
+      else (select c.relname from pg_catalog.pg_class c where c.oid = t.tbl) end;
+    execute format('select coalesce(jsonb_agg(jsonb_build_object(''code'', q.c, ''table'', $1, ''count'', q.n, ''owned'', $2::boolean)), ''[]'')
+                      from (select %I::text as c, count(*) as n from %s where %I is not null group by 1) q', t.col, t.tbl, t.col)
+      into v_part using v_label, t.owned;
+    v_links := v_links || v_part;
+  end loop;
+
+  return query
+  with sheet as (
+    select distinct d.key as code from private.documents_import_rows d join private.documents_imports i on i.id = d.import_id
+     where d.kind = 'worker' and i.undone_at is null
+  ), w as (
+    select a.code, a.name, a.iqama_no, a.active, a.documents_updated_at, to_jsonb(a) as j, private.documents_is_sample(a.name, a.iqama_no) as sample,
+           a.code in (select s.code from sheet s) as in_sheet
+      from public.workers a
+  ), req as (
+    select b.*, to_jsonb(b) as j, private.documents_is_sample(b.name, b.iqama_no) as sample from public.worker_requests b
+  ), all_rows as (
+    select 'worker:' || w.code as key, 'worker' as kind, w.name, w.code, w.iqama_no, w.sample, w.active is false as inactive,
+           coalesce(w.j ->> 'created_at', (select min(r.created_at)::text from req r where r.employee_code = w.code)) as at,
+           case when exists (select 1 from req r where r.employee_code = w.code) then 'قُبل من طلب توظيف'
+                when w.in_sheet then 'نُقل من الجدول' when w.documents_updated_at is not null then 'أُضيف أو عُدّل من برنامج الوثائق'
+                else 'مسجّل في جدول العمال مباشرة' end as source,
+           array(select r.id from req r where r.employee_code = w.code order by r.id) as requests,
+           jsonb_build_array(w.j) || coalesce((select jsonb_agg(r.j order by r.id) from req r where r.employee_code = w.code), '[]') as content,
+           (select coalesce(jsonb_agg(l - 'code' order by l ->> 'table'), '[]') from jsonb_array_elements(v_links) l where l ->> 'code' = w.code) as links
+      from w where w.sample or not w.in_sheet
+    union all
+    select 'request:' || r.id, 'request', r.name, r.employee_code, r.iqama_no, r.sample, false, r.created_at::text,
+           case r.status when 'new' then 'طلب توظيف ينتظر المحاسب' when 'rejected' then 'طلب توظيف مرفوض' else 'طلب توظيف مقبول، وسجل عامله غير موجود' end,
+           array[r.id], jsonb_build_array(r.j), '[]'
+      from req r where r.employee_code is null or not exists (select 1 from w where w.code = r.employee_code)
+    union all
+    select 'shared:' || s.id, 'shared', s.name, null, s.iqama_no, true, false, null, 'العمالة المشاركة', '{}', jsonb_build_array(to_jsonb(s)), '[]'
+      from public.documents_shared_workers s where private.documents_is_sample(s.name, s.iqama_no)
+  )
+  select a.key, md5(a.content::text || a.links::text),
+         jsonb_build_object('key', a.key, 'stamp', md5(a.content::text || a.links::text), 'kind', a.kind, 'name', a.name, 'code', a.code,
+           'iqama', a.iqama_no, 'at', left(a.at, 10), 'source', a.source, 'inactive', a.inactive, 'sample', a.sample,
+           'requests', case when a.kind = 'worker' then cardinality(a.requests) else 0 end, 'links', a.links, 'photos', cardinality(p.files),
+           'hints', to_jsonb(array_remove(array[
+             case when a.sample then 'من الأمثلة المدمجة في البرنامج' end,
+             case when a.name ~* '(تجرب|تجريب|وهمي|اختبار|test|demo)' then 'في الاسم كلمة تدل على التجربة' end,
+             case when private.documents_clean_id(a.iqama_no) !~ '^[12][0-9]{9}$' or private.documents_clean_id(a.iqama_no) ~ '([0-9])\1{5}' then 'رقم الإقامة غير معتاد' end,
+             case when private.documents_clean_id(a.iqama_no) is null then 'بلا رقم إقامة' end], null))),
+         a.code, a.requests, p.files
+    from all_rows a cross join lateral (
+      select coalesce(array_agg(distinct e.value), '{}') as files
+        from jsonb_array_elements(a.content) c cross join lateral jsonb_each_text(c) e
+       where a.kind <> 'shared' and e.key like '%\_photo' and coalesce(e.value, '') <> '') p
+   order by a.sample desc, a.kind = 'request', a.at nulls last, a.key;
+end $$;
+
+-- عرض فقط، ولا يُكتب شيء
+create or replace function public.documents_test_data() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform private.require_role('manager');
+  if not exists (select 1 from private.documents_imports i where i.undone_at is null) then
+    raise exception 'انقل بيانات الجدول إلى القاعدة أولًا، حتى يُعرف العمال الحقيقيون ويُستبعدوا من القائمة.';
+  end if;
+  return jsonb_build_object(
+    'items', (select coalesce(jsonb_agg(r.item), '[]') from private.documents_test_rows() r),
+    'protected', (select count(*) from public.workers w where not private.documents_is_sample(w.name, w.iqama_no)
+                    and w.code in (select d.key from private.documents_import_rows d join private.documents_imports i on i.id = d.import_id
+                                    where d.kind = 'worker' and i.undone_at is null)));
+end $$;
+
+-- يحذف السجلات المختارة وحدها، كلها أو لا شيء منها. الصور تُسجَّل للحذف، وتحذفها الصفحة عبر Storage
+create or replace function public.documents_delete_test_data(p_items jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  x        record;
+  t        record;
+  v_rows   jsonb;
+  v_data   jsonb;
+  v_photos text[] := '{}';
+  v_count  int := 0;
+begin
+  perform private.require_role('manager');
+  if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items) = 0 then
+    raise exception 'لم تختر أي سجل.';
+  end if;
+  if not exists (select 1 from private.documents_imports i where i.undone_at is null) then
+    raise exception 'انقل بيانات الجدول إلى القاعدة أولًا. لم يُحذف شيء.';
+  end if;
+  lock table public.workers, public.worker_requests, public.documents_shared_workers in share row exclusive mode;
+
+  for x in
+    select r.*, e.value ->> 'key' as wanted, e.value ->> 'stamp' as seen
+      from (select distinct i.value from jsonb_array_elements(p_items) i) e left join private.documents_test_rows() r on r.key = e.value ->> 'key'
+  loop
+    if x.key is null or x.stamp is distinct from x.seen then
+      raise exception 'تغيّر أحد السجلات بعد عرضه (%). أعد عرض القائمة. لم يُحذف شيء.', coalesce(x.item ->> 'name', split_part(x.wanted, ':', 2));
+    end if;
+    if exists (select 1 from jsonb_array_elements(x.item -> 'links') l where not (l ->> 'owned')::boolean) then
+      raise exception 'لا يمكن حذف %: سجله مستخدم في جدول %. لم يُحذف شيء.', x.item ->> 'name',
+        (select l ->> 'table' from jsonb_array_elements(x.item -> 'links') l where not (l ->> 'owned')::boolean limit 1);
+    end if;
+
+    v_data := '{}';
+    if x.item ->> 'kind' = 'shared' then
+      with d as (delete from public.documents_shared_workers s where 'shared:' || s.id = x.key returning to_jsonb(s) as j)
+      select jsonb_build_object('documents_shared_workers', jsonb_agg(d.j)) into v_data from d;
+    else
+      if x.item ->> 'kind' = 'worker' then
+        for t in select l.* from private.documents_worker_links() l where l.owned loop
+          execute format('with d as (delete from %s q where q.%I::text = $1 returning to_jsonb(q) as j) select jsonb_agg(d.j) from d', t.tbl, t.col)
+            into v_rows using x.code;
+          if v_rows is not null then v_data := v_data || jsonb_build_object(t.tbl::text, v_rows); end if;
+        end loop;
+      end if;
+      with d as (delete from public.worker_onboarding o where o.request_id = any (x.requests) returning to_jsonb(o) as j)
+      select v_data || jsonb_build_object('worker_onboarding', coalesce(jsonb_agg(d.j), '[]')) into v_data from d;
+      with d as (delete from public.worker_requests r where r.id = any (x.requests) returning to_jsonb(r) as j)
+      select v_data || jsonb_build_object('worker_requests', coalesce(jsonb_agg(d.j), '[]')) into v_data from d;
+      if x.item ->> 'kind' = 'worker' then
+        with d as (delete from public.workers w where w.code = x.code returning to_jsonb(w) as j)
+        select v_data || jsonb_build_object('workers', jsonb_agg(d.j)) into v_data from d;
+      end if;
+      v_photos := v_photos || x.photos;
+    end if;
+    insert into private.documents_deleted (by, key, data) values (auth.uid(), x.key, v_data);
+    v_count := v_count + 1;
+  end loop;
+
+  -- لا تُحذف صورة يستخدمها سجل باقٍ
+  insert into private.pending_photo_deletions (file)
+  select distinct f from unnest(v_photos) f
+   where not exists (select 1 from public.workers w, jsonb_each_text(to_jsonb(w)) e where e.key like '%\_photo' and e.value = f)
+     and not exists (select 1 from public.worker_requests r, jsonb_each_text(to_jsonb(r)) e where e.key like '%\_photo' and e.value = f)
+  on conflict do nothing;
+  return jsonb_build_object('deleted', v_count);
+exception
+  when foreign_key_violation then
+    raise exception 'أحد السجلات المختارة مستخدم في جدول آخر من نظام الفرق، فلا يمكن حذفه. لم يُحذف شيء.';
+end $$;
+
+-- 9) صلاحيات استدعاء الأوامر (كل أمر يتحقق من الدور داخله أيضًا)
 revoke all on all tables    in schema private from public, anon, authenticated;
+revoke all on all sequences in schema private from public, anon, authenticated;
 revoke all on all functions in schema private from public, anon, authenticated;
 grant execute on function private.has_role(text), private.can_delete_photo(text) to authenticated;
 revoke all on function public.documents_load(), public.documents_save(jsonb), public.documents_import(jsonb, text),
-  public.documents_undo_import() from public, anon, authenticated;
+  public.documents_undo_import(), public.documents_test_data(), public.documents_delete_test_data(jsonb) from public, anon, authenticated;
 grant execute on function public.documents_load(), public.documents_save(jsonb), public.documents_import(jsonb, text),
-  public.documents_undo_import() to authenticated;
+  public.documents_undo_import(), public.documents_test_data(), public.documents_delete_test_data(jsonb) to authenticated;
 
 commit;
 
 notify pgrst, 'reload schema';
 
--- 9) تقرير المراجعة (قراءة فقط)
+-- 10) تقرير المراجعة (قراءة فقط)
 select * from (
   select 1 as "م", 'الرابط العام لا يستطيع استخدام أوامر الوثائق' as "البند",
-         case when count(*) = 4 and not bool_or(has_function_privilege('anon', p.oid, 'execute')) then 'سليم' else 'راجع' end as "الحالة"
+         case when count(*) = 6 and not bool_or(has_function_privilege('anon', p.oid, 'execute')) then 'سليم' else 'راجع' end as "الحالة"
   from pg_proc p where p.pronamespace = 'public'::regnamespace
-   and p.proname in ('documents_load', 'documents_save', 'documents_import', 'documents_undo_import')
+   and p.proname in ('documents_load', 'documents_save', 'documents_import', 'documents_undo_import', 'documents_test_data', 'documents_delete_test_data')
   union all
   select 2, 'جدول العمال والجداول الجديدة مقفلة أمام القراءة المباشرة',
          case when bool_and(c.relrowsecurity) and not exists (select 1 from pg_policies p where p.schemaname = 'public'
