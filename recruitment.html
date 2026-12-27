@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- شاشة التوظيف (المدير والمحاسب ومسؤول التسكين) | الإصدار v2.7 | 2026-12-26 -->
+<!-- شاشة التوظيف (المدير والمحاسب ومسؤول التسكين) | الإصدار v2.8 | 2026-12-27 -->
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
@@ -64,10 +64,12 @@
         .inline { display: flex; gap: .5rem; }
         .inline input { flex: 1; min-width: 0; }
         .expired { font-weight: 700; color: #b91c1c; }
+        .pending { font-weight: 700; color: #92400e; }
         .left { font-weight: 700; color: #335d44; }
         .code { direction: ltr; unicode-bidi: isolate; }
         .notice { margin: 0 0 1rem; padding: .7rem .9rem; border-radius: .75rem; font-size: .92rem; font-weight: 600; }
         .bad { background: #fee2e2; color: #991b1b; }
+        .wait { background: #fef3c7; color: #78350f; }
         .good { background: #dceae1; color: #284a36; }
         .empty { padding: 2rem 1rem; text-align: center; color: #475569; }
         footer { text-align: center; font-size: .75rem; color: #64748b; }
@@ -105,7 +107,7 @@
         <div id="rows"></div>
     </section>
     <section id="detail" hidden></section>
-    <footer>v2.7</footer>
+    <footer>v2.8</footer>
 </main>
 <dialog id="viewer"><img alt="الصورة بالحجم الكامل"><button type="button" class="plain">إغلاق</button></dialog>
 
@@ -129,6 +131,9 @@
         return el('span', { className: left < 0 ? 'expired' : 'left',
             textContent: left > 0 ? 'المتبقي: ' + days(left, 'يومان') : left < 0 ? 'منتهية منذ ' + days(-left, 'يومين') : 'تنتهي اليوم' });
     }
+    // رقم الإقامة الفارغ معناه أنها لم تصدر بعد. مسؤول التسكين لا تصله بيانات الإقامة، فلا يُعرض له شيء عنها
+    const noIqama = r => role !== 'housing' && !r.iqama_no;
+    const notIssued = () => el('span', { className: 'pending', textContent: 'لم تصدر بعد' });
     const time = v => new Intl.DateTimeFormat(locale(), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(v));
 
     // ===== اللغة =====
@@ -318,7 +323,7 @@
         }));
         const rows = requests.filter(r => tabOf(r) === tab).map(r => el('button', { type: 'button', className: 'row', onclick: () => { say(''); showDetail(r.id); } },
             el('span', {}, r.name, el('small', { textContent: `${t(r.nationality)} · ${role === 'housing' ? t('تاريخ القبول: {0}', time(r.accepted_at)) : 'تاريخ الطلب: ' + time(r.created_at)}` }),
-                r.iqama_end ? el('small', {}, 'الإقامة: ', iqamaDays(r.iqama_end)) : null),
+                noIqama(r) ? el('small', {}, 'الإقامة: ', notIssued()) : r.iqama_end ? el('small', {}, 'الإقامة: ', iqamaDays(r.iqama_end)) : null),
             r.employee_code ? el('span', { className: 'tag' }, el('span', { className: 'code', textContent: r.employee_code }),
                 role !== 'accountant' ? ' · ' + t('{0} من {1}', doneCount(r), TASKS) : null) : null));
         $('rows').replaceChildren(...rows.length ? rows : [el('p', { className: 'empty', textContent: t('لا توجد طلبات هنا.') })],
@@ -356,7 +361,7 @@
         const accountant = role === 'accountant', manager = role === 'manager';
         const facts = accountant || manager ? [['الاسم بالعربية', r.name], ['الاسم بالإنجليزية', r.name_en], ['الجنسية', r.nationality], ['رقم الجوال', r.phone, true],
             ['البريد الإلكتروني', r.email, true], ['المؤهل', r.qualification],
-            ['رقم الإقامة', r.iqama_no, true], ['نهاية الإقامة', date(r.iqama_end), false, iqamaDays(r.iqama_end)], ['مهنة الإقامة', r.iqama_profession],
+            ['رقم الإقامة', noIqama(r) ? 'لم تصدر بعد' : r.iqama_no, !noIqama(r)], ['نهاية الإقامة', date(r.iqama_end), false, iqamaDays(r.iqama_end)], ['مهنة الإقامة', r.iqama_profession],
             ['نهاية جواز السفر', date(r.passport_end)], ['موعد الوصول', date(r.arrival_date)], ['هل يعرف القيادة؟', r.is_driver], ['هل لديه رخصة قيادة؟', r.has_license],
             ['هل عمل في أعمال الكهرباء سابقًا؟', r.electrical_experience], ['الحِرَف الأخرى التي يتقنها', crafts(r)],
             ['مقاس زي السلامة', r.uniform_size], ['مقاس الحذاء', r.shoe_size],
@@ -370,6 +375,8 @@
                 r.employee_code ? el('span', { className: 'tag code', textContent: r.employee_code }) : null),
             (accountant || manager) && r.status === 'accepted' ? acceptedCard(r) : null,
             role === 'housing' || manager && r.status === 'accepted' ? tasksCard(r) : null,
+            noIqama(r) && r.status !== 'rejected' ? el('p', { className: 'notice wait', textContent: 'لم تصدر إقامة هذا العامل بعد. '
+                + (manager ? 'بعد صدورها أضف بياناتها من «تعديل البيانات».' : 'بعد صدورها يضيف المدير بياناتها من «تعديل البيانات».') }) : null,
             r.status === 'rejected' ? el('p', { className: 'notice bad', textContent: 'الطلب مرفوض. ' + (r.reject_reason ? 'السبب: ' + r.reject_reason : 'لم يُذكر سبب.') }) : null,
             el('div', { className: 'card' }, el('h3', { textContent: t('البيانات') }),
                 factList(facts), manager ? el('p', {}) : null,
@@ -379,7 +386,7 @@
                     card.scrollIntoView();
                 } }) : null),
             accountant || manager ? el('div', { className: 'card' }, el('h3', { textContent: 'الصور' }),
-                el('div', { className: 'photos' }, photo('الإقامة', r.iqama_photo), photo('جواز السفر', r.passport_photo),
+                el('div', { className: 'photos' }, r.iqama_photo || !noIqama(r) ? photo('الإقامة', r.iqama_photo) : null, photo('جواز السفر', r.passport_photo),
                     r.license_photo ? photo('رخصة القيادة', r.license_photo) : null,
                     r.qualification_photo ? photo('المؤهل', r.qualification_photo) : null)) : null,
             ...((accountant || manager) && r.status === 'new' ? decisionCards(r) : []),
@@ -402,6 +409,7 @@
         const inputs = {};
         const nodes = EDITABLE.map(([f, text, type, required]) => {
             // القيمة القديمة تبقى خيارًا ولو لم تكن في القائمة
+            if (f === 'iqama_no' && !r.iqama_no) required = false; // لم تصدر بعد، فلا يمنع ذلك تعديل بقية البيانات
             const input = inputs[f] = Array.isArray(type)
                 ? el('select', {}, new Option('غير محدد', ''), ...[...new Set([...type, r[f]])].filter(Boolean).map(v => new Option(v, v)))
                 : el('input', { type: type === 'date' ? 'date' : 'text', maxLength: 150, dir: type === 'text' ? 'auto' : 'ltr', required: !!required });
