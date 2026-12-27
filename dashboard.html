@@ -1,795 +1,507 @@
 <!DOCTYPE html>
-<!-- لوحة توزيع الفرق | الإصدار v1.1 | 2026-12-26 -->
+<!-- لوحة توزيع الفرق | الإصدار v2.0 | 2026-12-27 -->
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>نظام توزيع الفرق اليومي</title>
-    <!-- تحميل Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- تحميل خط Cairo من Google Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        cairo: ['Cairo', 'sans-serif'],
-                    },
-                    // ألوان الهوية: الكحلي #214165 والأخضر #4e8866
-                    colors: {
-                        blue: { 50: '#eff3f8', 100: '#dce5ee', 200: '#b9cadc', 300: '#8ca7c2', 400: '#5a7fa3', 500: '#37608a', 600: '#214165', 700: '#1b3653', 800: '#152a41', 900: '#0f1e2f' },
-                        emerald: { 50: '#eff5f1', 100: '#dceae1', 200: '#bad5c4', 300: '#8fbba0', 400: '#68a080', 500: '#4e8866', 600: '#3f7254', 700: '#335d44', 800: '#284a36', 900: '#1b3325' }
-                    }
-                }
-            }
-        }
-    </script>
+    <meta name="robots" content="noindex">
+    <!-- لا يوجد أي سكريبت خارجي، والاتصال مسموح به مع Supabase فقط -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://*.supabase.co; base-uri 'none'; form-action 'none'">
+    <title>توزيع فرق العمل اليومي</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
     <style>
-        body {
-            font-family: 'Cairo', sans-serif;
-            background-color: #f1f5f9;
-        }
-        /* تخصيص شريط التمرير للقوائم المنسدلة */
-        .custom-scroll::-webkit-scrollbar {
-            width: 6px;
-        }
-        .custom-scroll::-webkit-scrollbar-track {
-            background: #f8fafc;
-            border-radius: 8px;
-        }
-        .custom-scroll::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
-            border-radius: 8px;
-        }
-        .custom-scroll::-webkit-scrollbar-thumb:hover {
-            background: #94a3b8;
-        }
-        /* حركة ظهور ناعمة للبطاقات */
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(8px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-        .animate-fade-in {
-            animation: fadeIn 0.25s ease-out forwards;
+        /* ألوان الهوية: الكحلي #214165 والأخضر #4e8866 */
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: 'Cairo', Tahoma, sans-serif; background: #f1f5f9; color: #0f172a; line-height: 1.6; }
+        header { background: #214165; color: #fff; border-bottom: 4px solid #4e8866; }
+        header > div, main { max-width: 1280px; margin: 0 auto; padding: 1rem; }
+        header > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+        h1 { margin: 0; font-size: 1.35rem; font-weight: 800; }
+        h2 { margin: 0; font-size: 1.1rem; }
+        h3 { margin: 1.25rem 0 .5rem; font-size: 1rem; color: #214165; }
+        .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; }
+        #login { max-width: 460px; margin: 2rem auto; padding: 1.25rem; }
+        label { display: block; margin-bottom: .25rem; font-size: .88rem; font-weight: 700; }
+        .field { margin-bottom: 1rem; }
+        input, select, textarea { width: 100%; min-height: 44px; padding: .5rem .75rem; font: inherit; font-size: 1rem; color: inherit;
+            background: #fff; border: 1px solid #94a3b8; border-radius: .75rem; }
+        :focus-visible { outline: 3px solid #4e8866; outline-offset: 1px; }
+        button { min-height: 44px; padding: .4rem 1rem; font: inherit; font-weight: 700; color: #fff; background: #214165; border: 0; border-radius: .75rem; cursor: pointer; }
+        button:disabled { opacity: .5; cursor: default; }
+        button.plain { color: #1e293b; background: #fff; border: 1px solid #94a3b8; }
+        button.green { background: #3f7254; }
+        button.small { min-height: 36px; padding: .15rem .8rem; font-size: .88rem; }
+        button.icon { flex: none; min-width: 40px; min-height: 40px; padding: 0; font-size: 1.3rem; line-height: 1; color: #64748b; background: none; }
+        button.icon:hover { color: #b91c1c; background: #fee2e2; }
+        header button { background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .5); }
+        .wide { width: 100%; }
+        .buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
+        .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; margin-bottom: 1rem; }
+        .stats > * { display: block; padding: .75rem 1rem; text-align: right; font-size: .9rem; font-weight: 600; color: #475569; }
+        .stats strong { display: block; font-size: 1.8rem; line-height: 1.3; font-weight: 800; color: #214165; }
+        .stats .assigned strong { color: #3f7254; }
+        .stats button { background: #fff; border: 1px solid #94a3b8; }
+        .controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; margin-bottom: 1rem; padding: 1rem; }
+        .controls > div:not(.buttons) { width: 190px; }
+        .count { display: flex; gap: .5rem; }
+        .count input { text-align: center; }
+        #teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 1rem; }
+        .team { display: flex; flex-direction: column; }
+        .team > header { display: flex; align-items: center; gap: .6rem; padding: .5rem .5rem .5rem 1rem; padding-inline: 1rem .5rem; color: inherit; background: #eff3f8; border: 0; border-radius: 1rem 1rem 0 0; }
+        .team h2 { flex: 1; }
+        .team > header button { background: none; border: 0; }
+        .code { direction: ltr; unicode-bidi: isolate; }
+        .tag { padding: .05rem .55rem; font-size: .8rem; font-weight: 700; border-radius: 1rem; background: #dceae1; color: #284a36; white-space: nowrap; }
+        .team .body { display: flex; flex-direction: column; flex: 1; gap: .6rem; padding: 1rem; }
+        .pair { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+        .pair select { padding-inline: .5rem; font-size: .92rem; }
+        .warn { margin: 0; font-size: .85rem; font-weight: 600; color: #92400e; }
+        .worker { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .35rem .75rem; border: 1px solid #e2e8f0; border-radius: .75rem; background: #f8fafc; }
+        .worker > span { min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+        .worker small { display: block; font-weight: 400; color: #475569; }
+        .search { position: relative; margin-top: auto; }
+        .results { position: absolute; inset-inline: 0; bottom: calc(100% + 4px); z-index: 5; max-height: 300px; overflow-y: auto; background: #fff; border: 1px solid #94a3b8; border-radius: .75rem; box-shadow: 0 8px 24px rgba(15, 23, 42, .2); }
+        .results .worker { border-width: 0 0 1px; border-radius: 0; background: #fff; }
+        .empty { margin: 0; padding: .8rem; text-align: center; font-size: .92rem; color: #475569; }
+        #teams > .empty { grid-column: 1 / -1; padding: 2.5rem 1rem; }
+        #savebar { position: sticky; bottom: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-top: 1rem; padding: .75rem 1rem; box-shadow: 0 -4px 16px rgba(15, 23, 42, .1); }
+        #state { font-weight: 700; }
+        .notice { margin: 0 0 1rem; padding: .7rem .9rem; border-radius: .75rem; font-size: .95rem; font-weight: 600; }
+        #savebar .notice { flex-basis: 100%; margin: 0; }
+        .bad { background: #fee2e2; color: #991b1b; }
+        .good { background: #dceae1; color: #284a36; }
+        dialog { width: min(720px, calc(100vw - 1.5rem)); max-height: 90vh; padding: 0; border: 0; border-radius: 1rem; color: inherit; }
+        dialog::backdrop { background: rgba(15, 23, 42, .6); }
+        dialog > header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; padding: .75rem 1rem; }
+        dialog > div { padding: 1rem; }
+        dialog .worker { margin-bottom: .4rem; }
+        .entry { display: grid; grid-template-columns: 1fr 1fr auto auto; align-items: center; gap: .5rem; margin-bottom: .5rem; }
+        .entry.off input { color: #64748b; background: #f1f5f9; }
+        .hint { margin: .25rem 0 .5rem; font-size: .88rem; color: #475569; }
+        footer { padding: 1rem; text-align: center; font-size: .75rem; color: #64748b; }
+        [hidden] { display: none !important; }
+        @media (max-width: 560px) {
+            .stats { gap: .4rem; }
+            .stats > * { padding: .5rem; font-size: .78rem; }
+            .stats strong { font-size: 1.4rem; }
+            .controls > div:not(.buttons) { width: 100%; }
+            .buttons, .buttons button { flex: 1 1 auto; }
+            .entry { grid-template-columns: 1fr 1fr; padding-bottom: .5rem; border-bottom: 1px solid #e2e8f0; }
         }
     </style>
 </head>
-<body class="text-slate-800 min-h-screen flex flex-col">
+<body>
+<header><div>
+    <h1>توزيع فرق العمل اليومي</h1>
+    <div class="buttons" id="actions" hidden>
+        <button type="button" id="manage">المشرفون والمركبات</button>
+        <button type="button" id="logout">تسجيل الخروج</button>
+    </div>
+</div></header>
 
-    <!-- الهيدر العلوي -->
-    <header class="bg-blue-600 border-b-4 border-emerald-500 text-white shadow-md sticky top-0 z-30">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-                <div class="flex items-center gap-3">
-                    <div class="bg-white/15 p-2.5 rounded-xl backdrop-blur-sm">
-                        <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path>
-                        </svg>
-                    </div>
-                    <div>
-                        <h1 class="text-xl sm:text-2xl font-bold tracking-tight">لوحة توزيع فرق العمل اليومي</h1>
-                        <p class="text-blue-100 text-xs sm:text-sm">متوافق مع قاعدة بيانات <span class="font-mono bg-white/10 px-1.5 py-0.5 rounded">supervisors_db_v1.2</span></p>
-                    </div>
-                </div>
+<main>
+    <p id="login-message" class="notice bad" role="status" hidden></p>
+    <form id="login" class="card">
+        <div class="field"><label for="email">البريد الإلكتروني</label><input id="email" type="email" dir="ltr" autocomplete="username" required></div>
+        <div class="field"><label for="password">كلمة المرور</label><input id="password" type="password" dir="ltr" autocomplete="current-password" required></div>
+        <button class="wide" id="login-button">تسجيل الدخول</button>
+    </form>
 
-                <!-- أزرار سريعة في الهيدر -->
-                <div class="flex flex-wrap items-center gap-2">
-                    <button onclick="openUnassignedModal()" class="bg-white/10 hover:bg-white/20 text-white text-sm font-medium px-3.5 py-2 rounded-xl transition flex items-center gap-2 border border-white/20">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path>
-                        </svg>
-                        <span>العمال المتاحون</span>
-                    </button>
-                    <button onclick="openExportModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold px-4 py-2 rounded-xl shadow-sm transition flex items-center gap-2">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"></path>
-                        </svg>
-                        <span>تصدير JSON / معاينة الحفظ</span>
-                    </button>
-                </div>
-            </div>
-        </div>
-    </header>
-
-    <!-- المحتوى الرئيسي -->
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 w-full">
-
-        <!-- شريط الإحصائيات الحية -->
-        <section class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 flex items-center justify-between">
-                <div>
-                    <p class="text-slate-500 text-sm font-medium">إجمالي الفرق النشطة</p>
-                    <h3 id="stat-teams" class="text-3xl font-extrabold text-blue-700 mt-1">0</h3>
-                </div>
-                <div class="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path>
-                    </svg>
-                </div>
-            </div>
-
-            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 flex items-center justify-between">
-                <div>
-                    <p class="text-slate-500 text-sm font-medium">العمال الموزعون اليوم</p>
-                    <h3 id="stat-assigned" class="text-3xl font-extrabold text-emerald-600 mt-1">0</h3>
-                </div>
-                <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                    </svg>
-                </div>
-            </div>
-
-            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 flex items-center justify-between cursor-pointer hover:border-amber-300 transition" onclick="openUnassignedModal()">
-                <div>
-                    <p class="text-slate-500 text-sm font-medium">العمال المتاحون (غير الموزعين)</p>
-                    <h3 id="stat-unassigned" class="text-3xl font-extrabold text-amber-600 mt-1">20</h3>
-                </div>
-                <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                    </svg>
-                </div>
+    <div id="board" hidden>
+        <section class="stats">
+            <div class="card"><strong id="stat-teams">0</strong>الفرق</div>
+            <div class="card assigned"><strong id="stat-assigned">0</strong>العمال الموزعون</div>
+            <button type="button" class="card" id="free"><strong id="stat-free">0</strong>العمال المتاحون (عرض)</button>
+        </section>
+        <section class="card controls">
+            <div><label for="date">تاريخ العمل</label><input type="date" id="date" required></div>
+            <div><label for="count">عدد الفرق</label>
+                <div class="count"><input type="number" id="count" min="1" max="60" inputmode="numeric"><button type="button" class="plain" id="set-count">تطبيق</button></div></div>
+            <div class="buttons">
+                <button type="button" class="plain" id="add-team">إضافة فرقة</button>
+                <button type="button" class="plain" id="copy">نسخ آخر توزيع</button>
             </div>
         </section>
-
-        <!-- شريط التحكم العلوي (التاريخ + إنشاء البطاقات + إضافة فرقة) -->
-        <section class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 mb-6">
-            <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 flex-1">
-                    <!-- اختيار التاريخ -->
-                    <div>
-                        <label for="work-date" class="block text-sm font-semibold text-slate-700 mb-1.5">تاريخ العمل (work_date)</label>
-                        <input type="date" id="work-date" value="2026-12-21"
-                               class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-slate-50">
-                    </div>
-
-                    <!-- تحديد عدد الفرق -->
-                    <div>
-                        <label for="teams-count" class="block text-sm font-semibold text-slate-700 mb-1.5">عدد الفرق المطلوبة</label>
-                        <div class="flex gap-2">
-                            <input type="number" id="teams-count" min="1" max="30" value="6"
-                                   class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-slate-50 font-bold text-center">
-                            <button onclick="generateTeamsFromInput()"
-                                    class="whitespace-nowrap bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold px-4 py-2.5 rounded-xl transition shadow-sm">
-                                إنشاء البطاقات
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- خيار سريع للبدء -->
-                    <div>
-                        <label class="block text-sm font-semibold text-slate-700 mb-1.5">إجراءات سريعة</label>
-                        <div class="flex gap-2">
-                            <button onclick="addSingleTeam()"
-                                    class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold px-3 py-2.5 rounded-xl transition flex items-center justify-center gap-1.5 border border-slate-200">
-                                <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
-                                </svg>
-                                <span>إضافة فرقة</span>
-                            </button>
-                            <button onclick="loadSampleDistribution()"
-                                    class="flex-1 bg-blue-50 hover:bg-blue-100 text-blue-700 text-sm font-semibold px-3 py-2.5 rounded-xl transition border border-blue-200"
-                                    title="توزيع تجريبي لعشرين عاملًا على 10 فرق">
-                                توزيع تجريبي
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
+        <section id="teams"></section>
+        <section id="savebar" class="card">
+            <p id="message" class="notice" role="status" hidden></p>
+            <span id="state"></span>
+            <button type="button" class="green" id="save">حفظ التوزيع</button>
         </section>
-
-        <!-- شبكة بطاقات الفرق -->
-        <section id="teams-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-            <!-- تُنشأ البطاقات هنا بواسطة JavaScript -->
-        </section>
-
-    </main>
-
-    <!-- نافذة (Modal) معاينة وتصدير JSON -->
-    <div id="export-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden animate-fade-in">
-            <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
-                <div>
-                    <h2 class="text-lg font-bold text-slate-800">معاينة البيانات الجاهزة للحفظ في Supabase</h2>
-                    <p class="text-xs text-slate-500 mt-0.5">جدول <span class="font-mono text-blue-600 font-semibold">daily_assignments</span> — عدد السجلات: <span id="export-count" class="font-bold">0</span></p>
-                </div>
-                <button onclick="closeExportModal()" class="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-200 transition">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-                    </svg>
-                </button>
-            </div>
-            <div class="p-5 overflow-y-auto custom-scroll flex-1 bg-slate-900 text-emerald-400 font-mono text-xs sm:text-sm" dir="ltr">
-                <pre id="export-json-content" class="whitespace-pre-wrap break-words"></pre>
-            </div>
-            <div class="px-6 py-4 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
-                <span id="copy-feedback" class="text-sm font-semibold text-emerald-600 opacity-0 transition">تم نسخ JSON بنجاح!</span>
-                <div class="flex gap-2">
-                    <button onclick="closeExportModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 bg-slate-200 hover:bg-slate-300 transition">
-                        إغلاق
-                    </button>
-                    <button onclick="copyExportJson()" class="px-5 py-2 rounded-xl text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 transition flex items-center gap-2 shadow-sm">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path>
-                        </svg>
-                        <span>نسخ JSON</span>
-                    </button>
-                </div>
-            </div>
-        </div>
     </div>
+    <footer>v2.0</footer>
+</main>
 
-    <!-- نافذة (Modal) العمال المتاحين (غير الموزعين) -->
-    <div id="unassigned-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden animate-fade-in">
-            <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
-                <div>
-                    <h2 class="text-lg font-bold text-slate-800">العمال المتاحون (غير الموزعين)</h2>
-                    <p class="text-xs text-slate-500 mt-0.5">العمال الذين لم يُسنَدوا إلى أي فرقة اليوم</p>
-                </div>
-                <button onclick="closeUnassignedModal()" class="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-200 transition">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-                    </svg>
-                </button>
-            </div>
-            <div class="p-4 overflow-y-auto custom-scroll flex-1">
-                <div id="unassigned-list" class="divide-y divide-slate-100">
-                    <!-- تُملأ تلقائيًا -->
-                </div>
-            </div>
-            <div class="px-6 py-3 border-t border-slate-200 bg-slate-50 text-left">
-                <button onclick="closeUnassignedModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 bg-slate-200 hover:bg-slate-300 transition">
-                    إغلاق
-                </button>
-            </div>
-        </div>
-    </div>
+<dialog id="free-dialog" aria-labelledby="free-title"><header><h2 id="free-title">العمال المتاحون</h2><button type="button" data-close>إغلاق</button></header><div id="free-list"></div></dialog>
+<dialog id="manage-dialog" aria-labelledby="manage-title"><header><h2 id="manage-title">المشرفون والمركبات</h2><button type="button" data-close>إغلاق</button></header>
+    <div><p id="manage-message" class="notice" role="status" hidden></p><div id="manage-body"></div></div></dialog>
 
-    <!-- إشعار عائم (Toast) -->
-    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-800 text-white text-sm font-medium px-5 py-3 rounded-2xl shadow-lg z-50 transition-all duration-300 opacity-0 pointer-events-none flex items-center gap-2">
-        <span id="toast-message"></span>
-    </div>
+<script src="supabase-config.js"></script>
+<script>
+    const $ = id => document.getElementById(id);
+    // تُعرض كل النصوص نصًا (textContent) لا HTML، حتى لا يُنفَّذ ما يكتبه أي شخص في نموذج التوظيف على أنه برمجة هنا
+    function el(tag, props = {}, ...children) {
+        const node = Object.assign(document.createElement(tag), props);
+        node.append(...children.filter(c => c != null));
+        return node;
+    }
+    const count = (n, one, two, few, many, zero) => n === 0 ? zero : n === 1 ? one : n === 2 ? two : `${n} ${n % 100 >= 3 && n % 100 <= 10 ? few : n % 100 > 10 ? many : one.split(' ')[0]}`;
+    const workersText = n => count(n, 'عامل واحد', 'عاملان', 'عمال', 'عاملًا', 'لا عمال');
+    const teamsText = n => count(n, 'فرقة واحدة', 'فرقتان', 'فرق', 'فرقة', 'لا فرق');
+    const dateText = v => new Intl.DateTimeFormat('ar-EG-u-ca-gregory-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(v + 'T00:00:00Z'));
 
-    <script>
-        // ============================================================
-        // 1. البيانات التجريبية المطابقة لملف supervisors_db_v1.2.sql
-        //    (مع إضافة حقل iqama_no للعمال للبحث برقم الإقامة)
-        // ============================================================
-        const SUPERVISORS = [
-            { code: 'S01', name: 'أحمد سالم', phone: '0500000101' },
-            { code: 'S02', name: 'محمود فتحي', phone: '0500000102' },
-            { code: 'S03', name: 'خالد العتيبي', phone: '0500000103' },
-            { code: 'S04', name: 'ياسر حسن', phone: '0500000104' }
-        ];
+    function say(id, text, kind = 'bad') {
+        $(id).textContent = text;
+        $(id).className = 'notice ' + kind;
+        $(id).hidden = !text;
+    }
 
-        const VEHICLES = [
-            { code: 'V01', plate: 'أ ب ج 1111', type: 'بيك أب' },
-            { code: 'V02', plate: 'د ر س 1222', type: 'فان' },
-            { code: 'V03', plate: 'ص ط ع 1333', type: 'بيك أب' },
-            { code: 'V04', plate: 'ق ك ل 1444', type: 'فان' },
-            { code: 'V05', plate: 'م ن هـ 1555', type: 'بيك أب' },
-            { code: 'V06', plate: 'أ ب ج 1666', type: 'فان' },
-            { code: 'V07', plate: 'د ر س 1777', type: 'بيك أب' },
-            { code: 'V08', plate: 'ص ط ع 1888', type: 'فان' },
-            { code: 'V09', plate: 'ق ك ل 1999', type: 'بيك أب' },
-            { code: 'V10', plate: 'م ن هـ 2110', type: 'فان' }
-        ];
+    // ===== الدخول والاتصال (الجلسة مشتركة مع شاشة التوظيف في التبويب نفسه، وتُحذف عند إغلاقه) =====
+    let session = JSON.parse(sessionStorage.getItem('recruitment-session') || 'null');
+    function setSession(s) {
+        session = s && { access_token: s.access_token, refresh_token: s.refresh_token };
+        if (session) sessionStorage.setItem('recruitment-session', JSON.stringify(session));
+        else sessionStorage.removeItem('recruitment-session');
+    }
+    async function signIn(grant, body) {
+        const res = await fetch(SUPABASE_URL + '/auth/v1/token?grant_type=' + grant, {
+            method: 'POST', headers: { apikey: SUPABASE_PUBLISHABLE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        if (!res.ok) return res.status;
+        setSession(await res.json());
+        return 0;
+    }
+    let refreshing = null;
+    const refresh = () => refreshing ??= signIn('refresh_token', { refresh_token: session.refresh_token }).finally(() => refreshing = null);
 
-        const WORKERS = [
-            { code: 'W001', name: 'محمد علي', job: 'فني كابلات', iqama_no: '2451001001' },
-            { code: 'W002', name: 'إبراهيم سعيد', job: 'مساعد فني', iqama_no: '2451001002' },
-            { code: 'W003', name: 'عبدالله ناصر', job: 'فني كابلات', iqama_no: '2451001003' },
-            { code: 'W004', name: 'مصطفى كمال', job: 'مساعد فني', iqama_no: '2451001004' },
-            { code: 'W005', name: 'حسين عمر', job: 'فني كابلات', iqama_no: '2451001005' },
-            { code: 'W006', name: 'سامي جابر', job: 'مساعد فني', iqama_no: '2451001006' },
-            { code: 'W007', name: 'وليد فاروق', job: 'فني كابلات', iqama_no: '2451001007' },
-            { code: 'W008', name: 'طارق زيد', job: 'مساعد فني', iqama_no: '2451001008' },
-            { code: 'W009', name: 'رامي عادل', job: 'فني كابلات', iqama_no: '2451001009' },
-            { code: 'W010', name: 'فهد ماجد', job: 'مساعد فني', iqama_no: '2451001010' },
-            { code: 'W011', name: 'أيمن صلاح', job: 'فني كابلات', iqama_no: '2451001011' },
-            { code: 'W012', name: 'شريف نبيل', job: 'مساعد فني', iqama_no: '2451001012' },
-            { code: 'W013', name: 'بلال يوسف', job: 'فني كابلات', iqama_no: '2451001013' },
-            { code: 'W014', name: 'عمرو رضا', job: 'مساعد فني', iqama_no: '2451001014' },
-            { code: 'W015', name: 'ناصر حمد', job: 'فني كابلات', iqama_no: '2451001015' },
-            { code: 'W016', name: 'كريم مجدي', job: 'مساعد فني', iqama_no: '2451001016' },
-            { code: 'W017', name: 'سعد مبارك', job: 'فني كابلات', iqama_no: '2451001017' },
-            { code: 'W018', name: 'هاني لطفي', job: 'مساعد فني', iqama_no: '2451001018' },
-            { code: 'W019', name: 'عادل منصور', job: 'فني كابلات', iqama_no: '2451001019' },
-            { code: 'W020', name: 'جمال شاكر', job: 'مساعد فني', iqama_no: '2451001020' }
-        ];
-
-        // ============================================================
-        // 2. حالة التطبيق (State)
-        // ============================================================
-        let teams = []; // [{ id, code, name, supervisor_code, vehicle_code, workers: ['W001', ...] }]
-
-        // دالة مساعدة لإنشاء رمز فرقة مثل T01, T02...
-        function formatTeamCode(num) {
-            return 'T' + String(num).padStart(2, '0');
+    async function call(name, args = {}, retry = true) {
+        const sentToken = session?.access_token;
+        const offline = () => new Error('لا يوجد اتصال. تحقق من الإنترنت وحاول مرة أخرى.');
+        let res;
+        try {
+            res = await fetch(SUPABASE_URL + '/rest/v1/rpc/' + name, { method: 'POST', body: JSON.stringify(args),
+                headers: { apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: 'Bearer ' + sentToken, 'Content-Type': 'application/json' } });
+        } catch { throw offline(); }
+        if (res.ok) {
+            const text = await res.text();
+            return text ? JSON.parse(text) : null;
         }
+        const problem = await res.json().catch(() => ({}));
+        if (res.status === 401 && problem.code !== '42501') {
+            let status = 1;
+            if (retry && session) {
+                try { status = session.access_token !== sentToken ? 0 : await refresh(); } catch { throw offline(); }
+            }
+            if (!status) return call(name, args, false);
+            // لا تُخفى البطاقات غير المحفوظة: يعود المستخدم إليها بعد الدخول من جديد
+            setSession(null);
+            showLogin('انتهت الجلسة. سجّل الدخول من جديد' + (dirty ? '، وستجد تعديلاتك غير المحفوظة كما هي.' : '.'));
+            throw new Error('انتهت الجلسة. سجّل الدخول من جديد.');
+        }
+        if (problem.code === 'PGRST202') throw new Error('لم يُشغَّل ملف قاعدة البيانات الخاص بهذه اللوحة بعد (distribution_v1.0.sql).');
+        throw new Error(/[\u0600-\u06ff]/.test(problem.message || '') ? problem.message : `حدثت مشكلة في النظام (${res.status}).`);
+    }
 
-        // الحصول على خريطة توضح كل عامل في أي فرقة موجود حاليًا
-        function getWorkerTeamMap() {
-            const map = {};
-            teams.forEach(team => {
-                team.workers.forEach(wCode => {
-                    map[wCode] = team;
-                });
+    // تنفيذ عملية: تُعطَّل الأزرار المؤثرة إلى أن تنتهي، ويُعرض الخطأ إن وُجد
+    let busy = false;
+    async function run(messageId, action) {
+        if (busy) return;
+        busy = true;
+        say(messageId, '');
+        document.body.inert = true;
+        try { await action(); } catch (e) { say(messageId, e.message); } finally { busy = false; document.body.inert = false; }
+    }
+
+    // ===== البيانات =====
+    let workers = new Map(), supervisors = [], vehicles = [], teamNames = {}, previous = null, stamp = '';
+    let day = null, dirty = false, hadSaved = false;
+    let teams = []; // [{ code, supervisor_code, vehicle_code, workers: [الرقم الوظيفي] }]
+    const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }).format(new Date());
+    const teamCode = n => 'T' + String(n).padStart(2, '0');
+    const teamName = code => teamNames[code] || 'فرقة ' + Number(code.slice(1));
+    const newTeam = code => ({ code, supervisor_code: '', vehicle_code: '', workers: [] });
+    const nextTeam = () => newTeam(teamCode(Math.max(0, ...teams.map(t => Number(t.code.slice(1)))) + 1));
+    const isEmpty = t => !t.workers.length;
+    const teamOf = code => teams.find(t => t.workers.includes(code));
+
+    function setLists(data) {
+        workers = new Map(data.workers.map(w => [w.code, w]));
+        supervisors = data.supervisors;
+        vehicles = data.vehicles;
+        teamNames = data.team_names;
+    }
+    async function loadDay(date) {
+        const data = await call('distribution_load', { p_date: date });
+        setLists(data);
+        ({ stamp, previous } = data);
+        day = date;
+        teams = data.teams;
+        hadSaved = teams.length > 0;
+        if (!hadSaved) teams = Array.from({ length: 6 }, (_, i) => newTeam(teamCode(i + 1)));
+        dirty = false;
+        $('date').value = day;
+        render();
+    }
+    function changed() { dirty = true; say('message', ''); render(); }
+    const discard = () => !dirty || confirm('لديك تعديلات لم تُحفظ في توزيع هذا اليوم. هل تريد تركها؟');
+    addEventListener('beforeunload', e => { if (dirty) e.preventDefault(); });
+
+    // ===== الرسم =====
+    const workerLine = (w, code) => el('span', {}, w ? w.name : 'عامل غير موجود', el('small', {}, el('span', { className: 'code', textContent: code }),
+        w?.job ? ' · ' + w.job : null, w?.driver ? ' · ' + (w.license ? 'سائق برخصة' : 'يعرف القيادة') : null, w && !w.active ? ' · موقوف' : null));
+
+    function render(focusTeam) {
+        const assigned = teams.reduce((n, t) => n + t.workers.length, 0);
+        $('stat-teams').textContent = teams.length;
+        $('stat-assigned').textContent = assigned;
+        $('stat-free').textContent = freeWorkers().length;
+        $('count').value = teams.length;
+        $('copy').disabled = !previous;
+        $('copy').title = previous ? 'توزيع ' + dateText(previous) : 'لا يوجد توزيع محفوظ قبل هذا اليوم';
+        $('state').textContent = `${dateText(day)}: ` + (dirty ? 'توجد تعديلات لم تُحفظ' : hadSaved ? 'محفوظ' : 'لم يُحفظ توزيع لهذا اليوم بعد');
+        $('save').disabled = !dirty;
+        $('teams').replaceChildren(...teams.length ? teams.map(teamCard) : [el('p', { className: 'card empty', textContent: 'لا توجد فرق في هذا اليوم. اضغط «إضافة فرقة» أو «نسخ آخر توزيع».' })]);
+        if (focusTeam) $('search-' + focusTeam)?.focus();
+    }
+
+    function picker(team, key, title, list, text) {
+        const select = el('select', { id: key + team.code, onchange: () => { team[key] = select.value; changed(); $(key + team.code)?.focus(); } },
+            new Option('اختر ' + title, ''),
+            ...list.filter(x => x.active || x.code === team[key]).map(x => new Option(text(x) + (x.active ? '' : ' (موقوف)'), x.code)));
+        select.value = team[key];
+        return el('div', {}, el('label', { htmlFor: select.id, textContent: title }), select);
+    }
+
+    function teamCard(team) {
+        const name = teamName(team.code);
+        const shared = team.vehicle_code && teams.filter(t => t !== team && t.vehicle_code === team.vehicle_code).map(t => teamName(t.code));
+        const remove = el('button', { type: 'button', className: 'icon', textContent: '×', title: 'حذف ' + name, onclick: () => {
+            if (team.workers.length && !confirm(`حذف ${name} يعيد من فيها إلى قائمة المتاحين. هل تريد المتابعة؟`)) return;
+            teams = teams.filter(t => t !== team);
+            changed();
+        } });
+        remove.setAttribute('aria-label', remove.title);
+        return el('article', { className: 'card team' },
+            el('header', {}, el('h2', { textContent: name }), el('span', { className: 'tag', textContent: workersText(team.workers.length) }), remove),
+            el('div', { className: 'body' },
+                el('div', { className: 'pair' }, picker(team, 'supervisor_code', 'المشرف', supervisors, s => s.name),
+                    picker(team, 'vehicle_code', 'المركبة', vehicles, v => v.plate + (v.type ? ` (${v.type})` : ''))),
+                shared?.length ? el('p', { className: 'warn', textContent: 'المركبة نفسها مختارة أيضًا في: ' + shared.join('، ') }) : null,
+                ...team.workers.map(code => {
+                    const w = workers.get(code);
+                    const out = el('button', { type: 'button', className: 'icon', textContent: '×', title: 'إزالة من الفرقة', onclick: () => {
+                        team.workers = team.workers.filter(c => c !== code);
+                        changed();
+                    } });
+                    out.setAttribute('aria-label', `إزالة ${w ? w.name : code} من ${name}`);
+                    return el('div', { className: 'worker' }, workerLine(w, code), out);
+                }),
+                isEmpty(team) ? el('p', { className: 'empty', textContent: 'لا عمال في هذه الفرقة بعد.' }) : null,
+                searchBox(team)));
+    }
+
+    // ===== البحث وإضافة العمال =====
+    const plain = s => s.toLowerCase().replace(/[\u064b-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
+        .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\s+/g, ' ').trim();
+    const freeWorkers = () => {
+        const taken = new Set(teams.flatMap(t => t.workers));
+        return [...workers.values()].filter(w => w.active && !taken.has(w.code));
+    };
+    function assign(code, team) {
+        for (const t of teams) t.workers = t.workers.filter(c => c !== code);
+        team.workers.push(code);
+        changed();
+    }
+    function searchBox(team) {
+        const results = el('div', { className: 'results', hidden: true });
+        const input = el('input', { id: 'search-' + team.code, type: 'search', autocomplete: 'off', placeholder: 'أضف عاملًا بالاسم أو الرقم الوظيفي' });
+        input.setAttribute('aria-label', 'إضافة عامل إلى ' + teamName(team.code));
+        const add = code => { assign(code, team); $('search-' + team.code).focus(); };
+        const update = () => {
+            const words = plain(input.value).split(' ').filter(Boolean);
+            // دون كتابة: المتاحون فقط. ومع الكتابة: كل العمال، ليمكن نقل عامل من فرقة أخرى
+            const found = (words.length ? [...workers.values()].filter(w => w.active && !team.workers.includes(w.code)) : freeWorkers())
+                .filter(w => { const text = plain(`${w.name} ${w.name_en} ${w.code} ${w.job}`); return words.every(x => text.includes(x)); });
+            const shown = found.slice(0, 40).map(w => {
+                const other = teamOf(w.code);
+                return el('div', { className: 'worker' }, workerLine(w, w.code),
+                    el('button', { type: 'button', className: 'small ' + (other ? 'plain' : 'green'), textContent: other ? 'نقل من ' + teamName(other.code) : 'إضافة', onclick: () => add(w.code) }));
             });
-            return map;
-        }
+            results.replaceChildren(...shown.length ? shown : [el('p', { className: 'empty', textContent: words.length ? 'لا توجد نتائج.' : 'وُزّع جميع العمال.' })],
+                found.length > 40 ? el('p', { className: 'empty', textContent: `اكتب الاسم لتضييق النتائج (${found.length}).` }) : '');
+            results.hidden = false;
+        };
+        input.oninput = update;
+        input.onfocus = update;
+        input.onkeydown = e => { if (e.key === 'Escape') results.hidden = true; };
+        const box = el('div', { className: 'search' }, input, results);
+        box.addEventListener('focusout', e => { if (e.relatedTarget && !box.contains(e.relatedTarget)) results.hidden = true; });
+        return box;
+    }
+    document.addEventListener('pointerdown', e => {
+        const inside = e.target.closest?.('.search');
+        document.querySelectorAll('.results').forEach(r => { if (r.parentNode !== inside) r.hidden = true; });
+    });
 
-        // صيغة العدد مع "عامل" بحسب قواعد العربية
-        function workersLabel(n) {
-            if (n === 0) return 'لا يوجد عمال';
-            if (n === 1) return 'عامل واحد';
-            if (n === 2) return 'عاملان';
-            return n + (n % 100 >= 3 && n % 100 <= 10 ? ' عمال' : n % 100 > 10 ? ' عاملًا' : ' عامل');
-        }
+    function showFree() {
+        const list = freeWorkers();
+        $('free-title').textContent = `العمال المتاحون: ${list.length}`;
+        $('free-list').replaceChildren(...list.length ? list.map(w => {
+            const target = el('select', { onchange: () => { assign(w.code, teams.find(t => t.code === target.value)); showFree(); } },
+                new Option('إضافة إلى', ''), ...teams.map(t => new Option(teamName(t.code), t.code)));
+            target.style.width = '140px';
+            target.setAttribute('aria-label', 'إضافة ' + w.name + ' إلى فرقة');
+            return el('div', { className: 'worker' }, workerLine(w, w.code), target);
+        }) : [el('p', { className: 'empty', textContent: 'وُزّع جميع العمال.' })]);
+    }
 
-        // إظهار رسالة إشعار سريعة (Toast)
-        let toastTimeout;
-        function showToast(msg) {
-            const toast = document.getElementById('toast');
-            document.getElementById('toast-message').textContent = msg;
-            toast.classList.remove('opacity-0', 'pointer-events-none');
-            toast.classList.add('opacity-100');
-            clearTimeout(toastTimeout);
-            toastTimeout = setTimeout(() => {
-                toast.classList.remove('opacity-100');
-                toast.classList.add('opacity-0', 'pointer-events-none');
-            }, 2600);
-        }
-
-        // ============================================================
-        // 3. إدارة الفرق (توليد / إضافة / حذف)
-        // ============================================================
-        function generateTeamsFromInput() {
-            const countInput = document.getElementById('teams-count');
-            let count = parseInt(countInput.value, 10);
-            if (isNaN(count) || count < 1) count = 1;
-            if (count > 30) count = 30;
-            countInput.value = count;
-
-            const newTeams = [];
-            for (let i = 1; i <= count; i++) {
-                // إذا كانت الفرقة موجودة مسبقًا بالرمز نفسه نحافظ على بياناتها
-                const code = formatTeamCode(i);
-                const existing = teams.find(t => t.code === code);
-                if (existing) {
-                    newTeams.push(existing);
-                } else {
-                    newTeams.push({
-                        id: crypto.randomUUID ? crypto.randomUUID() : 'team-' + i + '-' + Date.now(),
-                        code: code,
-                        name: `فرقة ${i}`,
-                        supervisor_code: '',
-                        vehicle_code: VEHICLES[i - 1] ? VEHICLES[i - 1].code : '',
-                        workers: []
-                    });
-                }
-            }
-            teams = newTeams;
-            renderTeams();
-            showToast(`تم إنشاء البطاقات بنجاح. عدد الفرق: ${count}`);
-        }
-
-        function addSingleTeam() {
-            const nextNum = teams.length + 1;
-            const code = formatTeamCode(nextNum);
-            teams.push({
-                id: crypto.randomUUID ? crypto.randomUUID() : 'team-' + nextNum + '-' + Date.now(),
-                code: code,
-                name: `فرقة ${nextNum}`,
-                supervisor_code: '',
-                vehicle_code: '',
-                workers: []
-            });
-            document.getElementById('teams-count').value = teams.length;
-            renderTeams();
-            showToast(`تمت إضافة ${code}`);
-        }
-
-        function removeTeam(teamId) {
-            const target = teams.find(t => t.id === teamId);
-            if (!target) return;
-            teams = teams.filter(t => t.id !== teamId);
-            // تبقى رموز الفرق كما هي تفاديًا للالتباس، ويُحدَّث العداد فقط
-            document.getElementById('teams-count').value = teams.length;
-            renderTeams();
-            showToast(`تم حذف ${target.name} (${target.code})`);
-        }
-
-        function updateTeamSupervisor(teamId, supervisorCode) {
-            const team = teams.find(t => t.id === teamId);
-            if (team) team.supervisor_code = supervisorCode;
-        }
-
-        function updateTeamVehicle(teamId, vehicleCode) {
-            const team = teams.find(t => t.id === teamId);
-            if (team) team.vehicle_code = vehicleCode;
-        }
-
-        // تحميل التوزيع التجريبي المطابق لملف SQL
-        function loadSampleDistribution() {
-            teams = [];
-            for (let i = 1; i <= 10; i++) {
-                const code = formatTeamCode(i);
-                const supCode = i <= 3 ? 'S01' : i <= 6 ? 'S02' : i <= 8 ? 'S03' : 'S04';
-                const vehCode = 'V' + String(i).padStart(2, '0');
-                const w1 = 'W' + String(i * 2 - 1).padStart(3, '0');
-                const w2 = 'W' + String(i * 2).padStart(3, '0');
-                teams.push({
-                    id: 'sample-' + i,
-                    code: code,
-                    name: `فرقة ${i}`,
-                    supervisor_code: supCode,
-                    vehicle_code: vehCode,
-                    workers: [w1, w2]
-                });
-            }
-            document.getElementById('teams-count').value = 10;
-            renderTeams();
-            showToast('تم تحميل التوزيع التجريبي (10 فرق، 20 عاملًا)');
-        }
-
-        // ============================================================
-        // 4. إدارة العمال داخل البطاقات (إضافة / إزالة / نقل ذكي)
-        // ============================================================
-        function addWorkerToTeam(teamId, workerCode) {
-            const team = teams.find(t => t.id === teamId);
-            if (!team) return;
-            if (team.workers.includes(workerCode)) return;
-
-            // إزالة العامل من أي فرقة أخرى إن كان موجودًا (منع التكرار)
-            teams.forEach(t => {
-                t.workers = t.workers.filter(w => w !== workerCode);
-            });
-
-            team.workers.push(workerCode);
-            const worker = WORKERS.find(w => w.code === workerCode);
-            renderTeams();
-            showToast(`تمت إضافة "${worker.name}" إلى ${team.name}`);
-        }
-
-        function removeWorkerFromTeam(teamId, workerCode) {
-            const team = teams.find(t => t.id === teamId);
-            if (!team) return;
-            team.workers = team.workers.filter(w => w !== workerCode);
-            renderTeams();
-        }
-
-        // ============================================================
-        // 5. البحث الفوري الذكي (Autocomplete) داخل كل بطاقة
-        // ============================================================
-        function handleWorkerSearch(teamId, query) {
-            const dropdown = document.getElementById(`search-results-${teamId}`);
-            if (!dropdown) return;
-
-            const trimmed = query.trim().toLowerCase();
-            if (trimmed.length === 0) {
-                dropdown.classList.add('hidden');
-                dropdown.innerHTML = '';
-                return;
-            }
-
-            const workerMap = getWorkerTeamMap();
-            const matches = WORKERS.filter(w =>
-                w.name.toLowerCase().includes(trimmed) ||
-                w.code.toLowerCase().includes(trimmed) ||
-                w.iqama_no.includes(trimmed) ||
-                w.job.toLowerCase().includes(trimmed)
-            );
-
-            if (matches.length === 0) {
-                dropdown.innerHTML = `
-                    <div class="p-3 text-center text-sm text-slate-400">
-                        لا توجد نتائج مطابقة للبحث: "${query}"
-                    </div>
-                `;
-                dropdown.classList.remove('hidden');
-                return;
-            }
-
-            dropdown.innerHTML = matches.map(w => {
-                const assignedTeam = workerMap[w.code];
-                const isSameTeam = assignedTeam && assignedTeam.id === teamId;
-
-                let actionBadge = '';
-                if (isSameTeam) {
-                    actionBadge = `<span class="text-[11px] font-bold px-2 py-1 rounded-lg bg-slate-100 text-slate-500">مضاف هنا</span>`;
-                } else if (assignedTeam) {
-                    actionBadge = `
-                        <div class="flex items-center gap-1.5">
-                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-amber-50 text-amber-700 border border-amber-200">في ${assignedTeam.name}</span>
-                            <button type="button" onclick="addWorkerToTeam('${teamId}', '${w.code}')"
-                                    class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white transition">
-                                نقل
-                            </button>
-                        </div>
-                    `;
-                } else {
-                    actionBadge = `
-                        <button type="button" onclick="addWorkerToTeam('${teamId}', '${w.code}')"
-                                class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition">
-                            + إضافة
-                        </button>
-                    `;
-                }
-
-                return `
-                    <div class="flex items-center justify-between gap-2 p-2.5 hover:bg-slate-50 transition border-b border-slate-100 last:border-b-0 ${assignedTeam && !isSameTeam ? 'bg-amber-50/30' : ''}">
-                        <div class="min-w-0">
-                            <div class="text-sm font-bold text-slate-800 truncate">${w.name}</div>
-                            <div class="text-[11px] text-slate-500 flex flex-wrap items-center gap-x-2">
-                                <span class="font-mono text-blue-600 font-semibold">${w.code}</span>
-                                <span>•</span>
-                                <span class="font-mono">إقامة: ${w.iqama_no}</span>
-                                <span>•</span>
-                                <span>${w.job}</span>
-                            </div>
-                        </div>
-                        <div class="shrink-0">
-                            ${actionBadge}
-                        </div>
-                    </div>
-                `;
-            }).join('');
-
-            dropdown.classList.remove('hidden');
-        }
-
-        // إغلاق قوائم البحث عند النقر خارجها
-        document.addEventListener('click', (e) => {
-            if (!e.target.closest('.worker-search-wrapper')) {
-                document.querySelectorAll('.search-dropdown').forEach(el => el.classList.add('hidden'));
-            }
+    // ===== أزرار اللوحة =====
+    $('free').onclick = () => { showFree(); $('free-dialog').showModal(); };
+    $('add-team').onclick = () => { teams.push(nextTeam()); changed(); };
+    $('set-count').onclick = () => {
+        const n = Math.min(60, Math.max(1, parseInt($('count').value, 10) || 1));
+        const removed = teams.slice(n);
+        if (removed.some(t => !isEmpty(t)) && !confirm('سيُحذف آخر ' + teamsText(removed.length) + '، ويعود من فيها إلى قائمة المتاحين. هل تريد المتابعة؟')) { render(); return; }
+        teams = teams.slice(0, n);
+        while (teams.length < n) teams.push(nextTeam());
+        changed();
+    };
+    $('copy').onclick = () => {
+        if (teams.some(t => !isEmpty(t)) && !confirm('سيحل آخر توزيع محل الفرق المعروضة الآن. هل تريد المتابعة؟')) return;
+        run('message', async () => {
+            const from = previous;
+            const data = await call('distribution_load', { p_date: from });
+            const active = list => new Set(list.filter(x => x.active).map(x => x.code));
+            const w = active(data.workers), s = active(data.supervisors), v = active(data.vehicles);
+            const skipped = data.teams.flatMap(t => t.workers).filter(c => !w.has(c)).length;
+            // تبقى قائمة عمال اليوم المعروض، ويُضاف إليها من لم يكن فيها
+            for (const x of data.workers) if (!workers.has(x.code)) workers.set(x.code, x);
+            [supervisors, vehicles, teamNames] = [data.supervisors, data.vehicles, data.team_names];
+            teams = data.teams.map(t => ({ code: t.code, supervisor_code: s.has(t.supervisor_code) ? t.supervisor_code : '',
+                vehicle_code: v.has(t.vehicle_code) ? t.vehicle_code : '', workers: t.workers.filter(c => w.has(c)) }));
+            changed();
+            say('message', `نُسخ توزيع ${dateText(from)}.` + (skipped ? ` عدد العمال الموقوفين الذين لم يُنسخوا: ${skipped}.` : '') + ' راجعه ثم اضغط «حفظ التوزيع».', 'good');
         });
+    };
+    $('date').onchange = () => {
+        const next = $('date').value;
+        if (!next || next === day || !discard()) { $('date').value = day; return; }
+        run('message', async () => {
+            try { await loadDay(next); } catch (e) { $('date').value = day; throw e; }
+        });
+    };
+    $('save').onclick = () => {
+        const full = teams.filter(t => !isEmpty(t)), empty = teams.length - full.length;
+        if (!full.length && !confirm(hadSaved ? 'لا عمال في أي فرقة، وسيُمحى توزيع هذا اليوم المحفوظ. هل تريد المتابعة؟' : 'لا عمال في أي فرقة، فلن يُحفظ شيء. هل تريد المتابعة؟')) return;
+        run('message', async () => {
+            const result = await call('distribution_save', { p_date: day, p_teams: full, p_stamp: stamp });
+            stamp = result.stamp;
+            hadSaved = full.length > 0;
+            dirty = false;
+            render();
+            const noSupervisor = full.filter(t => !t.supervisor_code).length;
+            say('message', `تم حفظ توزيع ${dateText(day)}. الفرق: ${full.length}، والعمال: ${result.saved}.`
+                + (empty ? ` لم تُحفظ الفرق التي بلا عمال، وعددها ${empty}.` : '') + (noSupervisor ? ` عدد الفرق التي بلا مشرف: ${noSupervisor}.` : ''), 'good');
+        });
+    };
 
-        // ============================================================
-        // 6. تحديث العدادات الإحصائية ورسم البطاقات
-        // ============================================================
-        function updateStats() {
-            const workerMap = getWorkerTeamMap();
-            const assignedCount = Object.keys(workerMap).length;
-            const unassignedCount = WORKERS.length - assignedCount;
+    // ===== المشرفون والمركبات =====
+    // السجلات التجريبية القديمة، تُعرف بالرمز والاسم معًا، ليمكن إيقافها دفعة واحدة
+    const SAMPLES = {
+        S01: 'أحمد سالم', S02: 'محمود فتحي', S03: 'خالد العتيبي', S04: 'ياسر حسن',
+        V01: 'أ ب ج 1111', V02: 'د ر س 1222', V03: 'ص ط ع 1333', V04: 'ق ك ل 1444', V05: 'م ن هـ 1555',
+        V06: 'أ ب ج 1666', V07: 'د ر س 1777', V08: 'ص ط ع 1888', V09: 'ق ك ل 1999', V10: 'م ن هـ 2110'
+    };
+    const KINDS = [
+        { title: 'المشرفون', rpc: 'distribution_save_supervisors', list: () => supervisors, a: 'name', b: 'phone', aText: 'الاسم', bText: 'الجوال (اختياري)',
+          hint: 'اكتب كل مشرف في سطر: الاسم ثم فاصلة ثم الجوال (اختياري). ويمكنك اللصق من Excel.', example: 'سعد علي، 0551234567' },
+        { title: 'المركبات', rpc: 'distribution_save_vehicles', list: () => vehicles, a: 'plate', b: 'type', aText: 'رقم اللوحة', bText: 'النوع (اختياري)',
+          hint: 'اكتب كل مركبة في سطر: رقم اللوحة ثم فاصلة ثم النوع (اختياري). ويمكنك اللصق من Excel.', example: 'أ ب ج 1234، بيك أب' }
+    ];
+    async function saveList(kind, rows, done) {
+        await call(kind.rpc, { p_rows: rows });
+        // تُحدَّث القوائم وحدها، وتبقى تعديلات التوزيع غير المحفوظة وبصمة اليوم كما هي
+        const data = await call('distribution_load', { p_date: day });
+        ({ supervisors, vehicles } = data);
+        render();
+        showManage();
+        say('manage-message', done, 'good');
+        $('manage-dialog').scrollTo(0, 0);
+    }
+    const manageRun = action => run('manage-message', async () => {
+        try { await action(); } catch (e) { $('manage-dialog').scrollTo(0, 0); throw e; }
+    });
+    function showManage() {
+        const samples = KINDS.map(kind => kind.list().filter(x => x.active && SAMPLES[x.code] === x[kind.a]));
+        const total = samples.flat().length;
+        $('manage-body').replaceChildren(total ? el('button', { type: 'button', className: 'plain wide', textContent: `إيقاف السجلات التجريبية القديمة (${total})`, onclick: () => manageRun(async () => {
+            for (const [i, kind] of KINDS.entries()) if (samples[i].length)
+                await saveList(kind, samples[i].map(x => ({ ...x, active: false })), 'أُوقفت السجلات التجريبية، ولن تظهر في الاختيار. يمكنك تفعيل أي منها من جديد.');
+        }) }) : '', ...KINDS.map((kind, i) => {
+            const text = el('textarea', { id: 'new-' + i, rows: 3, placeholder: kind.example });
+            const add = el('button', { type: 'button', textContent: 'إضافة', onclick: () => manageRun(async () => {
+                const rows = text.value.split('\n').map(line => line.split(/[\t,،]/).map(x => x.trim())).filter(x => x[0]).map(([a, b]) => ({ [kind.a]: a, [kind.b]: b || '' }));
+                if (!rows.length) throw new Error('اكتب سطرًا واحدًا على الأقل.');
+                await saveList(kind, rows, `تمت الإضافة. العدد: ${rows.length}.`);
+            }) });
+            const list = [...kind.list()].sort((x, y) => y.active - x.active);
+            return el('section', {}, el('h3', { textContent: `${kind.title} (${list.filter(x => x.active).length})` }),
+                ...list.map(x => {
+                    const a = el('input', { value: x[kind.a] }), b = el('input', { value: x[kind.b], placeholder: kind.bText });
+                    a.setAttribute('aria-label', kind.aText);
+                    b.setAttribute('aria-label', kind.bText);
+                    const send = (active, done) => manageRun(() => saveList(kind, [{ code: x.code, [kind.a]: a.value, [kind.b]: b.value, active }], done));
+                    const save = el('button', { type: 'button', className: 'small', textContent: 'حفظ', disabled: true, onclick: () => send(x.active, 'تم الحفظ.') });
+                    a.oninput = b.oninput = () => { save.disabled = a.value === x[kind.a] && b.value === x[kind.b]; };
+                    return el('div', { className: 'entry' + (x.active ? '' : ' off') }, a, b, save,
+                        el('button', { type: 'button', className: 'small plain', textContent: x.active ? 'إيقاف' : 'تفعيل', onclick: () => send(!x.active, x.active ? 'تم الإيقاف، ولن يظهر في الاختيار.' : 'تم التفعيل.') }));
+                }),
+                el('label', { htmlFor: text.id, textContent: i ? 'مركبات جديدة' : 'مشرفون جدد' }), el('p', { className: 'hint', textContent: kind.hint }), text, add);
+        }));
+    }
+    $('manage').onclick = () => { say('manage-message', ''); showManage(); $('manage-dialog').showModal(); };
+    document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
 
-            document.getElementById('stat-teams').textContent = teams.length;
-            document.getElementById('stat-assigned').textContent = assignedCount;
-            document.getElementById('stat-unassigned').textContent = unassignedCount;
+    // ===== البداية =====
+    function showLogin(text) {
+        document.querySelectorAll('dialog[open]').forEach(d => d.close());
+        $('board').hidden = $('actions').hidden = true;
+        $('login').hidden = false;
+        say('login-message', text || '');
+    }
+    async function open() {
+        try {
+            const roles = await call('my_roles');
+            if (!roles.includes('manager')) throw new Error('هذه اللوحة لحساب المدير فقط.');
+            if (!dirty) await loadDay(day || today());
+        } catch (e) {
+            setSession(null);
+            showLogin();
+            throw e;
         }
-
-        function renderTeams() {
-            const grid = document.getElementById('teams-grid');
-            updateStats();
-
-            if (teams.length === 0) {
-                grid.innerHTML = `
-                    <div class="col-span-full bg-white rounded-2xl p-10 text-center border-2 border-dashed border-slate-300">
-                        <p class="text-slate-500 font-semibold mb-3">لا توجد فرق مضافة حاليًا</p>
-                        <button onclick="generateTeamsFromInput()" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold px-5 py-2.5 rounded-xl transition">
-                            إنشاء البطاقات الآن
-                        </button>
-                    </div>
-                `;
-                return;
-            }
-
-            grid.innerHTML = teams.map(team => {
-                // خيارات المشرفين
-                const supervisorOptions = SUPERVISORS.map(s =>
-                    `<option value="${s.code}" ${team.supervisor_code === s.code ? 'selected' : ''}>${s.code} - ${s.name}</option>`
-                ).join('');
-
-                // خيارات المركبات
-                const vehicleOptions = VEHICLES.map(v =>
-                    `<option value="${v.code}" ${team.vehicle_code === v.code ? 'selected' : ''}>${v.plate} (${v.type})</option>`
-                ).join('');
-
-                // قائمة العمال داخل البطاقة
-                const workersHtml = team.workers.length === 0
-                    ? `<div class="text-center py-4 px-2 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-xs text-slate-400">
-                           لم يُضَف أي عامل بعد. استخدم حقل البحث في الأسفل.
-                       </div>`
-                    : team.workers.map((wCode, idx) => {
-                        const w = WORKERS.find(item => item.code === wCode);
-                        if (!w) return '';
-                        return `
-                            <div class="flex items-center justify-between gap-2 bg-slate-50 hover:bg-blue-50/50 border border-slate-200/80 rounded-xl p-2.5 transition">
-                                <div class="flex items-center gap-2.5 min-w-0">
-                                    <span class="w-6 h-6 rounded-lg bg-blue-100 text-blue-700 text-xs font-extrabold flex items-center justify-center shrink-0">
-                                        ${idx + 1}
-                                    </span>
-                                    <div class="min-w-0">
-                                        <div class="text-sm font-bold text-slate-800 truncate">${w.name}</div>
-                                        <div class="text-[11px] text-slate-500 flex flex-wrap gap-x-2">
-                                            <span class="font-mono text-blue-600 font-semibold">${w.code}</span>
-                                            <span class="font-mono">إقامة: ${w.iqama_no}</span>
-                                            <span class="text-slate-400">(${w.job})</span>
-                                        </div>
-                                    </div>
-                                </div>
-                                <button type="button" onclick="removeWorkerFromTeam('${team.id}', '${w.code}')"
-                                        title="إزالة العامل من الفرقة"
-                                        class="w-7 h-7 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 flex items-center justify-center transition shrink-0">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-                                    </svg>
-                                </button>
-                            </div>
-                        `;
-                    }).join('');
-
-                return `
-                    <article class="bg-white rounded-2xl shadow-sm border border-slate-200/90 hover:shadow-md hover:border-blue-200 transition flex flex-col animate-fade-in">
-                        <!-- رأس البطاقة -->
-                        <div class="px-4 py-3.5 border-b border-slate-100 bg-gradient-to-l from-slate-50 to-white rounded-t-2xl flex items-center justify-between">
-                            <div class="flex items-center gap-2.5">
-                                <span class="bg-blue-700 text-white font-mono text-xs font-bold px-2.5 py-1 rounded-lg shadow-sm">
-                                    ${team.code}
-                                </span>
-                                <h2 class="text-base font-extrabold text-slate-800">${team.name}</h2>
-                                <span class="text-[11px] font-semibold bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full">
-                                    ${workersLabel(team.workers.length)}
-                                </span>
-                            </div>
-                            <button type="button" onclick="removeTeam('${team.id}')" title="حذف البطاقة"
-                                    class="text-slate-400 hover:text-red-600 hover:bg-red-50 p-1.5 rounded-lg transition">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
-                                </svg>
-                            </button>
-                        </div>
-
-                        <!-- جسم البطاقة -->
-                        <div class="p-4 flex flex-col gap-3.5 flex-1">
-                            <!-- المشرف والمركبة -->
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <div>
-                                    <label class="block text-xs font-semibold text-slate-600 mb-1">المشرف</label>
-                                    <select onchange="updateTeamSupervisor('${team.id}', this.value)"
-                                            class="w-full rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                        <option value="">-- اختر المشرف --</option>
-                                        ${supervisorOptions}
-                                    </select>
-                                </div>
-                                <div>
-                                    <label class="block text-xs font-semibold text-slate-600 mb-1">المركبة</label>
-                                    <select onchange="updateTeamVehicle('${team.id}', this.value)"
-                                            class="w-full rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                        <option value="">-- اختر المركبة --</option>
-                                        ${vehicleOptions}
-                                    </select>
-                                </div>
-                            </div>
-
-                            <!-- قائمة العمال -->
-                            <div class="flex flex-col gap-2">
-                                <div class="text-xs font-semibold text-slate-600">العمال الموزعون:</div>
-                                ${workersHtml}
-                            </div>
-
-                            <!-- حقل البحث السريع داخل البطاقة -->
-                            <div class="worker-search-wrapper relative mt-auto pt-2 border-t border-slate-100">
-                                <div class="relative">
-                                    <svg class="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-                                    </svg>
-                                    <input type="text"
-                                           placeholder="أضف عاملًا بالاسم أو الرقم الوظيفي أو رقم الإقامة..."
-                                           oninput="handleWorkerSearch('${team.id}', this.value)"
-                                           onfocus="if(this.value.trim()) handleWorkerSearch('${team.id}', this.value)"
-                                           class="w-full rounded-xl border border-blue-200 bg-blue-50/40 pr-9 pl-3 py-2 text-xs focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 placeholder:text-slate-400 transition">
-                                </div>
-                                <!-- قائمة النتائج المنسدلة -->
-                                <div id="search-results-${team.id}"
-                                     class="search-dropdown hidden absolute left-0 right-0 bottom-full mb-1.5 bg-white rounded-xl shadow-xl border border-slate-200 max-h-56 overflow-y-auto custom-scroll z-40">
-                                </div>
-                            </div>
-                        </div>
-                    </article>
-                `;
-            }).join('');
-        }
-
-        // ============================================================
-        // 7. تصدير JSON لجدول daily_assignments في Supabase
-        // ============================================================
-        function openExportModal() {
-            const workDate = document.getElementById('work-date').value || '2026-12-21';
-            const rows = [];
-
-            teams.forEach(team => {
-                team.workers.forEach(workerCode => {
-                    rows.push({
-                        work_date: workDate,
-                        worker_code: workerCode,
-                        team_code: team.code,
-                        vehicle_code: team.vehicle_code || null,
-                        supervisor_code: team.supervisor_code || null,
-                        attendance: 'حاضر'
-                    });
-                });
-            });
-
-            document.getElementById('export-count').textContent = rows.length;
-            document.getElementById('export-json-content').textContent = JSON.stringify(rows, null, 2);
-
-            const modal = document.getElementById('export-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-        }
-
-        function closeExportModal() {
-            const modal = document.getElementById('export-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-            document.getElementById('copy-feedback').classList.add('opacity-0');
-        }
-
-        function copyExportJson() {
-            const content = document.getElementById('export-json-content').textContent;
-            const tempTextArea = document.createElement('textarea');
-            tempTextArea.value = content;
-            document.body.appendChild(tempTextArea);
-            tempTextArea.select();
+        $('login').hidden = true;
+        $('board').hidden = $('actions').hidden = false;
+    }
+    $('login').addEventListener('submit', e => {
+        e.preventDefault();
+        run('login-message', async () => {
+            let status;
             try {
-                document.execCommand('copy');
-                const feedback = document.getElementById('copy-feedback');
-                feedback.classList.remove('opacity-0');
-                setTimeout(() => feedback.classList.add('opacity-0'), 2500);
-            } catch (err) {
-                showToast('تعذّر النسخ تلقائيًا، يُرجى النسخ يدويًا');
-            }
-            document.body.removeChild(tempTextArea);
-        }
-
-        // ============================================================
-        // 8. نافذة العمال المتاحين (غير الموزعين)
-        // ============================================================
-        function openUnassignedModal() {
-            const workerMap = getWorkerTeamMap();
-            const unassigned = WORKERS.filter(w => !workerMap[w.code]);
-            const listEl = document.getElementById('unassigned-list');
-
-            if (unassigned.length === 0) {
-                listEl.innerHTML = `<div class="p-8 text-center text-emerald-600 font-bold">تم توزيع جميع العمال على الفرق.</div>`;
-            } else {
-                listEl.innerHTML = unassigned.map(w => `
-                    <div class="py-3 px-2 flex items-center justify-between gap-2">
-                        <div>
-                            <div class="text-sm font-bold text-slate-800">${w.name}</div>
-                            <div class="text-xs text-slate-500 flex gap-x-2 mt-0.5">
-                                <span class="font-mono text-blue-600 font-semibold">${w.code}</span>
-                                <span>•</span>
-                                <span class="font-mono">إقامة: ${w.iqama_no}</span>
-                                <span>•</span>
-                                <span>${w.job}</span>
-                            </div>
-                        </div>
-                        <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">متاح</span>
-                    </div>
-                `).join('');
-            }
-
-            const modal = document.getElementById('unassigned-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-        }
-
-        function closeUnassignedModal() {
-            const modal = document.getElementById('unassigned-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        }
-
-        // التشغيل الابتدائي: إنشاء 6 فرق افتراضية عند فتح الصفحة
-        window.addEventListener('DOMContentLoaded', () => {
-            generateTeamsFromInput();
+                status = await signIn('password', { email: $('email').value.trim(), password: $('password').value });
+            } catch { throw new Error('لا يوجد اتصال. تحقق من الإنترنت وحاول مرة أخرى.'); }
+            if (status) throw new Error(status === 400 ? 'البريد الإلكتروني أو كلمة المرور غير صحيحة.' : `تسجيل الدخول غير متاح حاليًا (${status}).`);
+            $('password').value = '';
+            await open();
         });
-    </script>
+    });
+    $('logout').onclick = () => {
+        if (!discard()) return;
+        fetch(SUPABASE_URL + '/auth/v1/logout', { method: 'POST', headers: { apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: 'Bearer ' + session?.access_token } }).catch(() => {});
+        setSession(null);
+        dirty = false;
+        location.reload();
+    };
+    if (!connected) { $('login-button').disabled = true; showLogin('اللوحة غير متصلة بقاعدة البيانات بعد.'); }
+    else if (session) run('login-message', open);
+</script>
 </body>
 </html>
