@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- نموذج الموظفين الجدد | الإصدار v2.1 | 2026-12-26 -->
+<!-- نموذج الموظفين الجدد | الإصدار v2.2 | 2026-12-27 -->
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
@@ -80,6 +80,8 @@
         .choices label { display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 48px; margin: 0;
             font-size: 1rem; border: 1px solid #94a3b8; border-radius: .75rem; cursor: pointer; }
         .choices.many label { justify-content: flex-start; padding: .4rem .7rem; font-size: .95rem; line-height: 1.4; }
+        .choices.one { grid-template-columns: 1fr; }
+        .choices.one label { justify-content: flex-start; padding: .4rem .8rem; line-height: 1.4; }
         .choices input { flex: none; width: 1.15rem; height: 1.15rem; margin: 0; accent-color: #214165; }
         .choices label:has(input:checked) { background: #eff3f8; border-color: #214165; }
         button { width: 100%; min-height: 52px; font: inherit; font-size: 1.05rem; font-weight: 800; color: #fff; background: #214165;
@@ -123,6 +125,9 @@
     <form id="form" novalidate>
         <fieldset>
             <legend data-t="iqama"></legend>
+            <div class="field choices one">
+                <label><input id="no_iqama" type="checkbox"> <span data-t="no_iqama"></span></label>
+            </div>
             <div class="field">
                 <span class="label" id="iqama_photo-label" data-t="iqama_photo"></span>
                 <label class="photo" for="iqama_photo" data-t="iqama_photo_pick"></label>
@@ -282,7 +287,7 @@
         <p data-t="done_more"></p>
     </section>
     </div>
-    <footer>v2.1</footer>
+    <footer>v2.2</footer>
 </main>
 
 <dialog id="crop" aria-labelledby="crop-title">
@@ -318,6 +323,7 @@
             change_language: 'Language',
             offline: 'This form is not connected yet. Sending is turned off.',
             personal: 'Personal details', iqama: 'Iqama', passport: 'Passport', work: 'Work',
+            no_iqama: 'My iqama has not been issued yet', name_no_iqama: 'Name in Arabic', name_en_no_iqama: 'Name in English (as on the passport)',
             name: 'Name in Arabic (as on the iqama)', name_en: 'Name in English (as on the iqama)',
             nationality: 'Nationality', phone: 'Mobile number',
             email: 'Email (optional)', qualification: 'Qualification',
@@ -348,6 +354,7 @@
             change_language: 'زبان',
             offline: 'یہ فارم ابھی منسلک نہیں ہے۔ بھیجنا بند ہے۔',
             personal: 'ذاتی معلومات', iqama: 'اقامہ', passport: 'پاسپورٹ', work: 'کام',
+            no_iqama: 'میرا اقامہ ابھی جاری نہیں ہوا', name_no_iqama: 'نام عربی میں', name_en_no_iqama: 'نام انگریزی میں (جیسا پاسپورٹ پر ہے)',
             name: 'نام عربی میں (جیسا اقامہ پر ہے)', name_en: 'نام انگریزی میں (جیسا اقامہ پر ہے)',
             nationality: 'قومیت', phone: 'موبائل نمبر',
             email: 'ای میل (اختیاری)', qualification: 'تعلیمی قابلیت',
@@ -378,6 +385,7 @@
             change_language: 'ভাষা',
             offline: 'এই ফর্মটি এখনো সংযুক্ত নয়। পাঠানো বন্ধ আছে।',
             personal: 'ব্যক্তিগত তথ্য', iqama: 'ইকামা', passport: 'পাসপোর্ট', work: 'কাজ',
+            no_iqama: 'আমার ইকামা এখনো ইস্যু হয়নি', name_no_iqama: 'আরবিতে নাম', name_en_no_iqama: 'ইংরেজিতে নাম (পাসপোর্টে যেমন আছে)',
             name: 'আরবিতে নাম (ইকামায় যেমন আছে)', name_en: 'ইংরেজিতে নাম (ইকামায় যেমন আছে)',
             nationality: 'জাতীয়তা', phone: 'মোবাইল নম্বর',
             email: 'ইমেইল (ঐচ্ছিক)', qualification: 'শিক্ষাগত যোগ্যতা',
@@ -408,6 +416,7 @@
             change_language: 'اللغة',
             offline: 'النموذج غير متصل بقاعدة البيانات بعد، والإرسال متوقف.',
             personal: 'البيانات الشخصية', iqama: 'الإقامة', passport: 'جواز السفر', work: 'العمل',
+            no_iqama: 'لم تصدر إقامتي بعد', name_no_iqama: 'الاسم بالعربية', name_en_no_iqama: 'الاسم بالإنجليزية (كما في جواز السفر)',
             name: 'الاسم بالعربية (كما في الإقامة)', name_en: 'الاسم بالإنجليزية (كما في الإقامة)',
             nationality: 'الجنسية', phone: 'رقم الجوال',
             email: 'البريد الإلكتروني (اختياري)', qualification: 'المؤهل',
@@ -449,12 +458,15 @@
     const PHOTOS = ['qualification_photo', 'iqama_photo', 'passport_photo', 'license_photo'];
     const CROPPED = ['iqama_photo', 'passport_photo', 'license_photo']; // الصور التي تُقص قبل الإرسال
     // صورة المؤهل مطلوبة إن وُجد مؤهل، وصورة الرخصة مطلوبة إن وُجدت رخصة
-    const needed = f => f === 'qualification_photo' ? !['', 'لا يوجد'].includes($('qualification').value)
+    // بيانات الإقامة كلها غير مطلوبة لمن لم تصدر إقامته بعد
+    const IQAMA_FIELDS = ['iqama_photo', 'iqama_no', 'iqama_end', 'iqama_profession'];
+    const needed = f => IQAMA_FIELDS.includes(f) ? !$('no_iqama').checked
+        : f === 'qualification_photo' ? !['', 'لا يوجد'].includes($('qualification').value)
         : f === 'license_photo' ? form.elements.has_license.value === 'نعم'
         : f === 'craft_other' ? chosenCrafts().includes('غير ذلك') : true;
     const chosenCrafts = () => [...form.querySelectorAll('[name=crafts]:checked')].map(c => c.value);
     const DATES = ['iqama_end', 'passport_end', 'arrival_date'];
-    // بترتيب ظهورها في الصفحة، وكلها إلزامية ما عدا البريد الإلكتروني، وصورة المؤهل إن لم يوجد مؤهل، وصورة الرخصة إن لم توجد رخصة
+    // بترتيب ظهورها في الصفحة، وكلها إلزامية ما عدا البريد الإلكتروني، وصورة المؤهل إن لم يوجد مؤهل، وصورة الرخصة إن لم توجد رخصة، وبيانات الإقامة إن لم تصدر بعد
     const FIELDS = ['iqama_photo', 'name', 'name_en', 'nationality', 'iqama_no', 'iqama_end', 'iqama_profession', 'phone', 'email', 'qualification', 'qualification_photo',
         'passport_photo', 'passport_end', 'arrival_date', 'is_driver', 'has_license', 'license_photo', 'electrical_experience', 'crafts', 'craft_other', 'shoe_size', 'uniform_size'];
 
@@ -667,7 +679,20 @@
             if ((c.value === 'لا يوجد') !== (e.target.value === 'لا يوجد')) c.checked = false;
         }
         for (const f of ['qualification_photo', 'license_photo', 'craft_other']) $(f + '-field').hidden = !needed(f);
+        if (e.target.id === 'no_iqama') showIqamaFields();
     });
+    function showIqamaFields() {
+        const none = $('no_iqama').checked;
+        for (const f of IQAMA_FIELDS) {
+            $(f).closest('.field').hidden = none;
+            setError(f, '');
+        }
+        for (const f of ['name', 'name_en']) {
+            const label = form.querySelector(`label[for=${f}]`);
+            label.dataset.t = none ? f + '_no_iqama' : f;
+            label.textContent = t(label.dataset.t);
+        }
+    }
     const setError = (f, text) => {
         $(f + '-error').textContent = text;
         $(f).setAttribute('aria-invalid', String(!!text));
@@ -778,7 +803,7 @@
         for (const f of FIELDS) data[f] = PHOTOS.includes(f) ? needed(f) && photos[f]?.file || null : (raw.get(f) || '').trim() || null;
         data.crafts = chosenCrafts();
         if (!data.crafts.length) data.crafts = null;
-        if (!needed('craft_other')) data.craft_other = null;
+        for (const f of ['craft_other', ...IQAMA_FIELDS]) if (!needed(f)) data[f] = null;
         for (const f of ['iqama_no', 'phone', 'shoe_size']) {
             if (data[f]) data[f] = latinDigits(data[f]).replace(/[\s\-()\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '');
         }
