@@ -1,6 +1,8 @@
 -- ============================================================
--- ربط برنامج الوثائق بقاعدة نظام الفرق  |  documents  |  الإصدار v1.0  |  2026-12-27
+-- ربط برنامج الوثائق بقاعدة نظام الفرق  |  documents  |  الإصدار v1.1  |  2026-12-27
 -- يُشغّل بعد recruitment_v2.5.sql، على القاعدة نفسها التي يعمل عليها نظام الفرق.
+--
+-- الجديد في v1.1 عن v1.0: إصلاح توقف «تأكيد النقل» بالخطأ 400. يحل هذا الملف محل v1.0، ويُشغّل فوقه مباشرة.
 --
 -- ما الذي يضيفه:
 --   * سجل واحد لكل عامل في جدول العمال الحالي، مع أعمدة فصيلة الدم وحالة البطاقة وحرف التسلسل وملاحظات الوثائق.
@@ -565,7 +567,8 @@ begin
 
   -- ترتيب الجدول أولًا كما هو، وبعده بقية العمال بترتيبهم
   v_count := jsonb_array_length(v_plan);
-  update public.workers t set documents_position = t.documents_position + v_count;
+  -- يرفض Supabase أي update بلا where عند الاستدعاء من الصفحة
+  update public.workers t set documents_position = t.documents_position + v_count where t.documents_position is not null;
   for x in select e from jsonb_array_elements(v_plan) e where e -> 'report' ->> 'action' <> 'blocked' loop
     if x -> 'report' ->> 'action' = 'insert' then
       w := null;
