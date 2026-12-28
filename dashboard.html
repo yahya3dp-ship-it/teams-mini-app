@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- لوحة توزيع الفرق | الإصدار v3.0 | 2026-12-28 -->
+<!-- لوحة توزيع الفرق | الإصدار v3.1 | 2026-12-28 -->
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
@@ -107,6 +107,41 @@
         tfoot td { font-weight: 800; background: #eff3f8; }
         td button.link { min-height: 36px; padding: 0 .3rem; color: #214165; background: none; text-decoration: underline; text-align: right; }
         #stats { border-color: #4e8866; }
+        /* وضع الجدول: العمال يمينًا، والفرق في الوسط، والأجهزة والسيارات يسارًا */
+        .table-view header > div, .table-view main { max-width: 1760px; }
+        .table-view .bench { display: grid; grid-template-columns: 205px minmax(0, 1fr) 165px; gap: .75rem; align-items: start; }
+        .pool { position: sticky; top: .5rem; display: flex; flex-direction: column; gap: .5rem; max-height: calc(100vh - 7rem); padding: .6rem; background: #f8fafc; border: 1px solid #b9cadc; border-radius: .75rem; }
+        .pool h3 { display: flex; justify-content: space-between; margin: 0; }
+        .pool .list { display: flex; flex-direction: column; gap: .3rem; min-height: 3rem; overflow-y: auto; }
+        #pool-assets .list { flex: 1 1 auto; }
+        .pick { flex: none; display: flex; align-items: center; gap: .4rem; min-height: 36px; padding: .2rem .6rem; font-size: .9rem; font-weight: 700; background: #fff; border: 1px solid #b9cadc; border-radius: .6rem; cursor: grab; user-select: none; -webkit-user-select: none; }
+        .pick > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+        .pick small { font-size: .78rem; font-weight: 400; color: #475569; }
+        .pick[aria-pressed=true], .pick[aria-pressed=true] small, .pick[aria-pressed=true] button { color: #fff; background: #214165; border-color: #214165; }
+        .pick.lead { border: 2px solid #3f7254; }
+        .pick button.icon { min-width: 28px; min-height: 28px; margin-inline: auto -.35rem; font-size: 1.1rem; }
+        .picks { display: flex; flex-wrap: wrap; gap: .3rem; }
+        .none { font-size: .85rem; color: #64748b; }
+        #pick-bar { position: sticky; top: 0; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; min-height: 52px; margin-bottom: .6rem; padding: .4rem .8rem; font-size: .92rem; background: #eff3f8; border-radius: .75rem; }
+        #pick-bar.on { font-weight: 700; background: #dceae1; }
+        .bench td { padding: .4rem .35rem; }
+        .bench th { padding: .5rem .35rem; }
+        .bench td select, .bench td input { min-width: 104px; padding-inline: .4rem; }
+        .bench td.names { min-width: 185px; }
+        .bench td.asset { min-width: 90px; }
+        .bench td:first-child { white-space: nowrap; }
+        .put { display: none; }
+        .picking .put { display: block; }
+        .picking .put + .tag { display: none; }
+        .over, tr.over > td { background: #dceae1; }
+        tr.over { outline: 3px solid #4e8866; outline-offset: -3px; }
+        aside.over { border-color: #4e8866; }
+        .badge { position: fixed; top: -100px; right: 0; padding: .3rem .9rem; font-weight: 700; color: #fff; background: #214165; border-radius: 1rem; }
+        @media (max-width: 1100px) {
+            .table-view .bench { grid-template-columns: 1fr 1fr; }
+            .bench > #teams-side { order: 3; grid-column: 1 / -1; }
+            .pool { position: static; max-height: 45vh; }
+        }
         .wide-dialog { width: min(1150px, calc(100vw - 1.5rem)); }
         footer { padding: 1rem; text-align: center; font-size: .75rem; color: #64748b; }
         [hidden] { display: none !important; }
@@ -167,7 +202,18 @@
                     <div class="tabs" id="view"></div>
                     <form class="add" id="add-form"><input type="number" id="add-count" min="1" max="50" value="1" aria-label="عدد الفرق المضافة"><button class="plain">إضافة فرق</button></form>
                 </div>
-                <div id="teams"></div>
+                <div class="bench" id="bench">
+                    <aside class="pool" id="pool-workers" aria-label="العمال المتبقون">
+                        <h3>العمال <span id="left-workers"></span></h3>
+                        <input type="search" id="pool-search" autocomplete="off" placeholder="الاسم أو الرقم أو المهنة" aria-label="البحث في العمال المتبقين">
+                        <div class="list" id="list-workers"></div>
+                    </aside>
+                    <div id="teams-side"><div id="pick-bar"></div><div id="teams"></div></div>
+                    <aside class="pool" id="pool-assets" aria-label="الأجهزة والسيارات المتبقية">
+                        <h3>الأجهزة <span id="left-device_code"></span></h3><div class="list" id="list-device_code"></div>
+                        <h3>السيارات <span id="left-vehicle_code"></span></h3><div class="list" id="list-vehicle_code"></div>
+                    </aside>
+                </div>
                 <datalist id="work-types"></datalist>
             </section>
         </div>
@@ -187,7 +233,7 @@
             <div class="buttons" id="save-buttons"></div>
         </section>
     </div>
-    <footer>v3.0</footer>
+    <footer>v3.1</footer>
 </main>
 
 <dialog id="free-dialog" aria-labelledby="free-title"><header><h2 id="free-title">العمال المتاحون</h2><button type="button" data-close>إغلاق</button></header><div id="free-list"></div></dialog>
@@ -293,6 +339,7 @@
         ({ supervisors, areas, vehicles, devices } = data);
         teamNames = data.team_names;
         workTypes = data.work_types;
+        shortNames = makeShortNames([...workers.values()]);
     }
     // تُحدَّث القوائم وحدها، وتبقى تعديلات اليوم غير المحفوظة وبصمته كما هي
     const refreshLists = async () => setLists(await call('distribution_board', { p_date: day }));
@@ -311,6 +358,7 @@
         approvedAt = data.day.approved_at;
         areaOf = saved ? data.day.supervisors : defaultAreas(data);
         dirty = false;
+        clearPicks();
         if (filter !== 'all' && !teams.some(t => t.area_id === filter)) filter = 'all';
         $('date').value = day;
         render();
@@ -369,13 +417,17 @@
         areaTabs('filter');
         toggles('view', [['cards', 'بطاقات'], ['table', 'جدول']], view, v => {
             view = v;
+            clearPicks();
             try { localStorage.setItem('distribution-view', v); } catch {}
             render();
         });
+        document.body.classList.toggle('table-view', view === 'table');
+        $('pool-workers').hidden = $('pool-assets').hidden = $('pick-bar').hidden = view === 'cards';
         const list = shownTeams();
         $('teams').className = view === 'cards' && list.length ? 'cards' : 'scroll';
         $('teams').replaceChildren(...!list.length ? [el('p', { className: 'empty', textContent: teams.length ? 'لا توجد فرق في هذا المكتب.' : 'لا توجد فرق في هذا اليوم. اضغط «إضافة فرق»، أو «نسخ آخر توزيع».' })]
             : view === 'cards' ? list.map(teamCard) : [teamTable(list)]);
+        if (view === 'table') renderPools();
     }
 
     // ===== الإحصائيات بعد الاعتماد =====
@@ -549,16 +601,222 @@
                 searchBox(team)));
     }
     function teamTable(list) {
-        return table(['الفرقة', 'أسماء العمال', 'المكتب', 'نوع العمل', 'المشرف', 'الجهاز', 'السيارة', ''], list.map(team => {
-            const [area, supervisor, type, device, vehicle] = FIELDS.map(f => control(team, f, false));
-            return [el('button', { type: 'button', className: 'link', textContent: teamName(team.code), title: 'فتح البطاقة لتعديل العمال', onclick: () => {
+        const node = table(['الفرقة', 'أسماء العمال', 'المكتب', 'نوع العمل', 'المشرف', 'الجهاز', 'السيارة', ''], list.map(team => {
+            const [area, supervisor, type] = FIELDS.map(f => control(team, f, false)), [vehicleShared, deviceShared] = sharedWarnings(team);
+            const put = el('button', { type: 'button', className: 'small green put', textContent: 'وضع هنا', onclick: () => { place(picked, team); clearPicks(); } });
+            put.setAttribute('aria-label', 'وضع المحدد في ' + teamName(team.code));
+            const asset = (key, warning) => el('td', { className: 'asset' }, team[key] ? assetPick(key, team[key], team) : el('span', { className: 'none', textContent: key === 'device_code' ? 'بلا جهاز' : 'بلا سيارة' }), warning);
+            return [el('td', {}, el('button', { type: 'button', className: 'link', textContent: teamName(team.code), title: 'فتح بطاقة الفرقة', onclick: () => {
                 view = 'cards';
+                clearPicks();
                 render();
                 $('team-' + team.code).scrollIntoView({ block: 'center' });
-            } }), el('td', { className: 'names' }, team.workers.map(c => (workers.get(c)?.name || c) + (c === team.leader_code ? ' (مسؤول الفريق)' : '')).join('، ') || 'لا عمال'), area, type, supervisor,
-                el('td', {}, device, sharedWarnings(team)[1]), el('td', {}, vehicle, sharedWarnings(team)[0]), removeButton(team)];
+            } }), put, el('span', { className: 'tag', textContent: workersText(team.workers.length) })),
+            el('td', { className: 'names' }, isEmpty(team) ? el('span', { className: 'none', textContent: 'اسحب العمال إلى هنا' }) : el('div', { className: 'picks' }, ...team.workers.map(code => workerPick(code, team)))),
+            area, type, supervisor, asset('device_code', deviceShared), asset('vehicle_code', vehicleShared), removeButton(team)];
         }));
+        [...node.tBodies[0].rows].forEach((row, i) => { row.dataset.team = list[i].code; });
+        return node;
     }
+
+    // ===== التوزيع بالسحب في الجدول =====
+    // الاسم المختصر: أول اسمين، مع إبقاء الأسماء المركبة كاملة (عبد الله، أبو بكر، نور الدين).
+    // وإن تشابه اسمان مختصران أُضيف إليهما الاسم التالي، ثم الرقم الوظيفي إن تطابق الاسمان كاملين
+    const JOIN_NEXT = new Set(['عبد', 'ابو', 'ابا', 'ابي', 'ابن', 'بن', 'ام', 'بنت', 'ال', 'ذو', 'abd', 'abdul', 'abdur', 'abu', 'al', 'el', 'bin', 'ibn', 'md', 'md.', 'mohd', 'mohd.', 'ul', 'ur']);
+    const JOIN_PREVIOUS = new Set(['الله', 'الدين', 'الرحمن', 'الرحيم', 'الحق', 'الاسلام', 'الزمان', 'uddin', 'ullah', 'ul', 'ur']);
+    function nameParts(name) {
+        const parts = [];
+        let open = false;
+        for (const word of name.split(/\s+/).filter(Boolean)) {
+            const key = plain(word);
+            if (parts.length && (open || JOIN_PREVIOUS.has(key))) parts[parts.length - 1] += ' ' + word; else parts.push(word);
+            open = JOIN_NEXT.has(key);
+        }
+        return parts;
+    }
+    let shortNames = new Map();
+    function makeShortNames(list) {
+        const result = new Map();
+        let rest = list.map(w => ({ code: w.code, parts: nameParts(w.name) }));
+        for (let n = 2; rest.length; n++) {
+            const groups = new Map();
+            for (const x of rest) {
+                const text = x.parts.slice(0, n).join(' '), key = plain(text);
+                groups.set(key, [...groups.get(key) || [], { ...x, text }]);
+            }
+            rest = [];
+            for (const group of groups.values()) for (const x of group) {
+                if (group.length === 1) result.set(x.code, x.text);
+                else if (x.parts.length <= n) result.set(x.code, `${x.text} (\u2066${x.code}\u2069)`.trim());
+                else rest.push(x);
+            }
+        }
+        return result;
+    }
+
+    // المحدد: عدة عمال، ومعهم جهاز واحد وسيارة واحدة. from: رمز الفرقة التي أُخذ منها الجهاز أو السيارة، أو فارغ إن كان من القائمة
+    const ASSETS = { device_code: () => devices, vehicle_code: () => vehicles };
+    const nothing = () => ({ workers: new Set(), device_code: null, vehicle_code: null });
+    let picked = nothing(), dragged = null;
+    const hasPicks = p => !!(p.workers.size || p.device_code || p.vehicle_code);
+    const isPicked = ({ key, code, from }) => key === 'workers' ? picked.workers.has(code) : picked[key]?.code === code && picked[key].from === from;
+    const pickOf = node => ({ key: node.dataset.key, code: node.dataset.code, from: node.dataset.from });
+    function clearPicks() { picked = nothing(); showPicks(); }
+    function togglePick(item) {
+        if (item.key === 'workers') { if (!picked.workers.delete(item.code)) picked.workers.add(item.code); }
+        else picked[item.key] = isPicked(item) ? null : { code: item.code, from: item.from };
+        showPicks();
+    }
+    const placedIn = (key, p) => p[key]?.from ? teams.find(t => t.code === p[key].from && t[key] === p[key].code) : null;
+    const isPlaced = p => [...p.workers].some(teamOf) || Object.keys(ASSETS).some(key => placedIn(key, p));
+
+    // يُحدَّث التحديد دون إعادة الرسم، حتى لا يضيع موضع القائمة ولا ينقطع السحب
+    function showPicks() {
+        document.querySelectorAll('.pick').forEach(node => node.setAttribute('aria-pressed', String(isPicked(pickOf(node)))));
+        const on = hasPicks(picked), codes = [...picked.workers], bar = $('pick-bar');
+        $('bench').classList.toggle('picking', on);
+        bar.classList.toggle('on', on);
+        if (!on) {
+            bar.replaceChildren('اسحب من القائمتين إلى سطر الفرقة، أو انقر لتحديد عدة عمال ثم اضغط «وضع هنا». وللإزالة اسحب إلى القائمة.');
+            return;
+        }
+        const w = codes.length === 1 && workers.get(codes[0]), team = w && teamOf(w.code);
+        const text = [w ? `${w.name} (\u2066${w.code}\u2069)` + (w.job ? '، ' + w.job : '') : codes.length ? workersText(codes.length) : '',
+            ...Object.entries(ASSETS).map(([key, list]) => picked[key] ? list().find(x => x.code === picked[key].code)?.name : '')].filter(Boolean).join(' + ');
+        const button = (label, onclick) => el('button', { type: 'button', className: 'small plain', textContent: label, onclick });
+        bar.replaceChildren(el('span', { textContent: 'المحدد: ' + text }), el('div', { className: 'buttons' },
+            team ? button(team.leader_code === w.code ? 'إلغاء مسؤولية الفريق' : 'تعيين مسؤولًا للفريق', () => {
+                team.leader_code = team.leader_code === w.code ? '' : w.code;
+                clearPicks();
+                changed();
+            }) : null,
+            isPlaced(picked) ? button('إعادة إلى القائمة', () => { putBack(picked); clearPicks(); }) : null,
+            button('إلغاء التحديد', clearPicks)));
+    }
+
+    function place(items, team) {
+        let moved = false;
+        for (const code of items.workers) if (!team.workers.includes(code)) {
+            for (const t of teams) takeOut(t, code);
+            team.workers.push(code);
+            moved = true;
+        }
+        for (const key in ASSETS) if (items[key] && team[key] !== items[key].code) {
+            const source = placedIn(key, items);
+            if (source) source[key] = '';
+            team[key] = items[key].code;
+            moved = true;
+        }
+        if (moved) changed();
+    }
+    function putBack(items) {
+        if (!isPlaced(items)) return;
+        for (const code of items.workers) for (const t of teams) takeOut(t, code);
+        for (const key in ASSETS) { const source = placedIn(key, items); if (source) source[key] = ''; }
+        changed();
+    }
+
+    // عنصر يُسحب أو يُحدَّد. وليس زرًا لأن Firefox لا يسحب الأزرار
+    function pickNode(item, title, team, ...content) {
+        const node = el('div', { className: 'pick', draggable: true, tabIndex: 0, title }, ...content);
+        Object.assign(node.dataset, item);
+        node.setAttribute('role', 'button');
+        node.setAttribute('aria-pressed', String(isPicked(item)));
+        if (team) {
+            const out = el('button', { type: 'button', className: 'icon', textContent: '×', title: 'إعادة إلى القائمة', onclick: () => {
+                putBack(item.key === 'workers' ? { ...nothing(), workers: new Set([item.code]) } : { ...nothing(), [item.key]: item });
+                clearPicks();
+            } });
+            out.setAttribute('aria-label', `إزالة ${content[0].textContent} من ${teamName(team.code)}`);
+            node.append(out);
+        }
+        return node;
+    }
+    function workerPick(code, team) {
+        const w = workers.get(code), lead = team?.leader_code === code;
+        const node = pickNode({ key: 'workers', code, from: team?.code || '' }, w ? [w.name, code, w.job].filter(Boolean).join(' · ') : code, team,
+            el('span', { textContent: shortNames.get(code) || code }), lead ? el('small', { textContent: 'المسؤول' }) : !team ? el('small', { textContent: [w.job, w.driver ? 'سائق' : ''].filter(Boolean).join('، ') }) : null);
+        node.classList.toggle('lead', lead);
+        return node;
+    }
+    function assetPick(key, code, team) {
+        const x = ASSETS[key]().find(a => a.code === code);
+        return pickNode({ key, code, from: team?.code || '' }, x ? [x.name, x.type].filter(Boolean).join(' · ') : code, team, el('span', { textContent: x?.name || code }), x?.type && !team ? el('small', { textContent: x.type }) : null);
+    }
+    function fillPool(key, left, total, nodes, empty) {
+        const list = $('list-' + key), top = list.scrollTop;
+        $('left-' + key).textContent = `${left} من ${total}`;
+        list.replaceChildren(...nodes.length ? nodes : [el('p', { className: 'empty', textContent: empty })]);
+        list.scrollTop = top;
+    }
+    function foundInPool() {
+        const words = plain($('pool-search').value).split(' ').filter(Boolean);
+        return freeWorkers().filter(w => { const text = plain(`${w.name} ${w.name_en} ${w.code} ${w.job} ${w.driver ? 'سائق' : ''}`); return words.every(x => text.includes(x)); });
+    }
+    function renderPools() {
+        const free = freeWorkers(), found = foundInPool();
+        fillPool('workers', free.length, free.length + teams.reduce((n, t) => n + t.workers.length, 0), found.map(w => workerPick(w.code)), free.length ? 'لا توجد نتائج.' : 'وُزّع جميع العمال.');
+        for (const key in ASSETS) {
+            const used = new Set(teams.map(t => t[key])), all = ASSETS[key]().filter(x => x.active || used.has(x.code)), left = all.filter(x => !used.has(x.code));
+            fillPool(key, left.length, all.length, left.map(x => assetPick(key, x.code)), all.length ? 'وُزّعت كلها.' : 'أضفها من «السيارات والأجهزة».');
+        }
+        showPicks();
+    }
+    $('pool-search').oninput = renderPools;
+    $('pool-search').onkeydown = e => {
+        // Enter يحدد أول نتيجة، ليُكتب الاسم التالي مباشرة
+        const first = e.key === 'Enter' && e.target.value.trim() && foundInPool().find(w => !picked.workers.has(w.code));
+        if (!first) return;
+        picked.workers.add(first.code);
+        e.target.value = '';
+        renderPools();
+    };
+
+    const bench = $('bench');
+    const pickAt = e => e.target.closest('button') ? null : e.target.closest('.pick');
+    bench.addEventListener('click', e => { const node = pickAt(e); if (node) togglePick(pickOf(node)); });
+    bench.addEventListener('keydown', e => {
+        const node = pickAt(e);
+        if (node && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); togglePick(pickOf(node)); }
+        if (e.key === 'Escape') clearPicks();
+    });
+    const dropTarget = e => dragged && (e.target.closest?.('tr[data-team]') || (isPlaced(dragged) ? e.target.closest?.('aside.pool') : null));
+    const markDrop = target => bench.querySelectorAll('.over').forEach(x => { if (x !== target) x.classList.remove('over'); });
+    bench.addEventListener('dragstart', e => {
+        const node = e.target.closest?.('.pick');
+        if (!node) return;
+        const item = pickOf(node);
+        // سحب عنصر محدد يسحب كل المحدد، وسحب غيره يسحبه وحده
+        dragged = isPicked(item) ? picked : item.key === 'workers' ? { ...nothing(), workers: new Set([item.code]) } : { ...nothing(), [item.key]: item };
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', node.firstChild.textContent);
+        const total = dragged.workers.size + !!dragged.device_code + !!dragged.vehicle_code;
+        if (total > 1) {
+            const badge = el('div', { className: 'badge', textContent: 'المحدد: ' + total });
+            document.body.append(badge);
+            e.dataTransfer.setDragImage(badge, 20, 20);
+            setTimeout(() => badge.remove());
+        }
+    });
+    bench.addEventListener('dragover', e => {
+        const target = dropTarget(e);
+        markDrop(target);
+        if (!target) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        target.classList.add('over');
+    });
+    bench.addEventListener('dragleave', e => { if (!bench.contains(e.relatedTarget)) markDrop(null); });
+    bench.addEventListener('drop', e => {
+        const target = dropTarget(e), items = dragged;
+        markDrop(null);
+        dragged = null;
+        if (!target) return;
+        e.preventDefault();
+        if (target.dataset.team) place(items, teams.find(t => t.code === target.dataset.team)); else putBack(items);
+        clearPicks();
+    });
+    bench.addEventListener('dragend', () => { dragged = null; markDrop(null); });
 
     // ===== البحث وإضافة العمال =====
     const plain = s => s.toLowerCase().replace(/[\u064b-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
@@ -648,6 +906,7 @@
             teams = data.day.teams.map(t => ({ ...t, area_id: a.has(t.area_id) ? t.area_id : null, supervisor_code: areaOf[t.supervisor_code] ? t.supervisor_code : '',
                 vehicle_code: keep(v, t.vehicle_code), device_code: keep(d, t.device_code), leader_code: keep(w, t.leader_code), workers: t.workers.filter(c => w.has(c)) }));
             for (const t of teams) if (t.supervisor_code) t.area_id = areaOf[t.supervisor_code];
+            clearPicks();
             changed();
             say('message', `نُسخ توزيع ${dateText(from)}.` + (skipped ? ` عدد العمال الموقوفين الذين لم يُنسخوا: ${skipped}.` : '') + ' راجعه ثم احفظه أو اعتمده.', 'good');
         });
