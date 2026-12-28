@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- لوحة توزيع الفرق | الإصدار v3.1 | 2026-12-28 -->
+<!-- لوحة توزيع الفرق | الإصدار v3.2 | 2026-12-28 -->
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
@@ -113,7 +113,9 @@
         .pool { position: sticky; top: .5rem; display: flex; flex-direction: column; gap: .5rem; max-height: calc(100vh - 7rem); padding: .6rem; background: #f8fafc; border: 1px solid #b9cadc; border-radius: .75rem; }
         .pool h3 { display: flex; justify-content: space-between; margin: 0; }
         .pool .list { display: flex; flex-direction: column; gap: .3rem; min-height: 3rem; overflow-y: auto; }
-        #pool-assets .list { flex: 1 1 auto; }
+        #pool-assets .tabs { flex-wrap: nowrap; gap: .3rem; }
+        #pool-assets .tabs button { flex: 1; min-height: 40px; padding: .2rem; font-size: .85rem; }
+        .pool .list > button { flex: none; }
         .pick { flex: none; display: flex; align-items: center; gap: .4rem; min-height: 36px; padding: .2rem .6rem; font-size: .9rem; font-weight: 700; background: #fff; border: 1px solid #b9cadc; border-radius: .6rem; cursor: grab; user-select: none; -webkit-user-select: none; }
         .pick > span:first-child { min-width: 0; overflow-wrap: anywhere; }
         .pick small { font-size: .78rem; font-weight: 400; color: #475569; }
@@ -129,6 +131,8 @@
         .bench td select, .bench td input { min-width: 104px; padding-inline: .4rem; }
         .bench td.names { min-width: 185px; }
         .bench td.asset { min-width: 90px; }
+        .bench td.asset input { min-width: 88px; font-size: .85rem; }
+        @media (max-width: 1420px) { .bench td select, .bench td input { min-width: 92px; } .bench td, .bench th { padding-inline: .25rem; } }
         .bench td:first-child { white-space: nowrap; }
         .put { display: none; }
         .picking .put { display: block; }
@@ -210,11 +214,13 @@
                     </aside>
                     <div id="teams-side"><div id="pick-bar"></div><div id="teams"></div></div>
                     <aside class="pool" id="pool-assets" aria-label="الأجهزة والسيارات المتبقية">
-                        <h3>الأجهزة <span id="left-device_code"></span></h3><div class="list" id="list-device_code"></div>
-                        <h3>السيارات <span id="left-vehicle_code"></span></h3><div class="list" id="list-vehicle_code"></div>
+                        <div class="tabs" id="asset-tabs"></div>
+                        <h3>المتبقي <span id="left-assets"></span></h3>
+                        <input type="search" id="asset-search" autocomplete="off">
+                        <div class="list" id="list-assets"></div>
                     </aside>
                 </div>
-                <datalist id="work-types"></datalist>
+                <datalist id="work-types"></datalist><datalist id="names-vehicle_code"></datalist><datalist id="names-device_code"></datalist>
             </section>
         </div>
         <section id="page-report" class="card panel" hidden>
@@ -233,7 +239,7 @@
             <div class="buttons" id="save-buttons"></div>
         </section>
     </div>
-    <footer>v3.1</footer>
+    <footer>v3.2</footer>
 </main>
 
 <dialog id="free-dialog" aria-labelledby="free-title"><header><h2 id="free-title">العمال المتاحون</h2><button type="button" data-close>إغلاق</button></header><div id="free-list"></div></dialog>
@@ -358,6 +364,8 @@
         approvedAt = data.day.approved_at;
         areaOf = saved ? data.day.supervisors : defaultAreas(data);
         dirty = false;
+        assetStage = 'vehicle_code';
+        $('asset-search').value = '';
         clearPicks();
         if (filter !== 'all' && !teams.some(t => t.area_id === filter)) filter = 'all';
         $('date').value = day;
@@ -605,7 +613,7 @@
             const [area, supervisor, type] = FIELDS.map(f => control(team, f, false)), [vehicleShared, deviceShared] = sharedWarnings(team);
             const put = el('button', { type: 'button', className: 'small green put', textContent: 'وضع هنا', onclick: () => { place(picked, team); clearPicks(); } });
             put.setAttribute('aria-label', 'وضع المحدد في ' + teamName(team.code));
-            const asset = (key, warning) => el('td', { className: 'asset' }, team[key] ? assetPick(key, team[key], team) : el('span', { className: 'none', textContent: key === 'device_code' ? 'بلا جهاز' : 'بلا سيارة' }), warning);
+            const asset = (key, warning) => el('td', { className: 'asset' }, team[key] ? assetPick(key, team[key], team) : assetInput(key, team), warning);
             return [el('td', {}, el('button', { type: 'button', className: 'link', textContent: teamName(team.code), title: 'فتح بطاقة الفرقة', onclick: () => {
                 view = 'cards';
                 clearPicks();
@@ -657,6 +665,12 @@
     // المحدد: عدة عمال، ومعهم جهاز واحد وسيارة واحدة. from: رمز الفرقة التي أُخذ منها الجهاز أو السيارة، أو فارغ إن كان من القائمة
     const ASSETS = { device_code: () => devices, vehicle_code: () => vehicles };
     const nothing = () => ({ workers: new Set(), device_code: null, vehicle_code: null });
+    // قائمة واحدة في كل مرحلة، حتى لا تضيق الشاشة: السيارات أولًا ثم الأجهزة
+    const ASSET_TEXT = {
+        vehicle_code: { list: 'السيارات', one: 'السيارة', kind: 'vehicles', search: 'بحث برقم اللوحة', cell: 'اكتب اللوحة' },
+        device_code: { list: 'الأجهزة', one: 'الجهاز', kind: 'devices', search: 'بحث عن جهاز', cell: 'اكتب الجهاز' }
+    };
+    let assetStage = 'vehicle_code';
     let picked = nothing(), dragged = null;
     const hasPicks = p => !!(p.workers.size || p.device_code || p.vehicle_code);
     const isPicked = ({ key, code, from }) => key === 'workers' ? picked.workers.has(code) : picked[key]?.code === code && picked[key].from === from;
@@ -677,7 +691,7 @@
         $('bench').classList.toggle('picking', on);
         bar.classList.toggle('on', on);
         if (!on) {
-            bar.replaceChildren('اسحب من القائمتين إلى سطر الفرقة، أو انقر لتحديد عدة عمال ثم اضغط «وضع هنا». وللإزالة اسحب إلى القائمة.');
+            bar.replaceChildren('اسحب من القائمتين إلى سطر الفرقة، أو انقر لتحديد عدة عمال ثم اضغط «وضع هنا». ويمكنك كتابة السيارة والجهاز في خانتيهما.');
             return;
         }
         const w = codes.length === 1 && workers.get(codes[0]), team = w && teamOf(w.code);
@@ -707,7 +721,7 @@
             team[key] = items[key].code;
             moved = true;
         }
-        if (moved) changed();
+        if (moved) { nextStage(); changed(); }
     }
     function putBack(items) {
         if (!isPlaced(items)) return;
@@ -743,6 +757,96 @@
         const x = ASSETS[key]().find(a => a.code === code);
         return pickNode({ key, code, from: team?.code || '' }, x ? [x.name, x.type].filter(Boolean).join(' · ') : code, team, el('span', { textContent: x?.name || code }), x?.type && !team ? el('small', { textContent: x.type }) : null);
     }
+    // ===== السيارات والأجهزة: البحث، والكتابة في خانة الفرقة، والإضافة السريعة =====
+    const usedBy = (key, code) => teams.filter(t => t[key] === code);
+    const freeAssets = key => ASSETS[key]().filter(x => x.active && !usedBy(key, x.code).length);
+    const compact = name => plain(name).replace(/ /g, '');
+    function findAssets(list, typed) {
+        const words = plain(typed).split(' ').filter(Boolean);
+        // المسافات بين حروف اللوحة لا تؤثر: «أبج 1234» و«أ ب ج 1234» سواء
+        return list.filter(x => { const text = plain(x.name + ' ' + x.type); return words.every(w => text.includes(w)) || compact(x.name).includes(compact(typed)); });
+    }
+    function nextStage() {
+        if (assetStage !== 'vehicle_code' || freeAssets('vehicle_code').length || !freeAssets('device_code').length) return;
+        assetStage = 'device_code';
+        $('asset-search').value = '';
+    }
+    const assetLine = line => { const [name, type] = line.split(/[\t,،]/).map(x => x.trim()); return { name, type: type || '' }; };
+    // إضافة سيارة أو جهاز غير مسجل دون مغادرة الجدول. team: الفرقة التي تأخذه، أو فارغ لإضافته إلى القائمة فقط
+    function addAsset(key, typed, team) {
+        const row = assetLine(typed);
+        run('message', async () => {
+            await call('distribution_save_assets', { p_kind: ASSET_TEXT[key].kind, p_rows: [row] });
+            await refreshLists();
+            const added = ASSETS[key]().find(x => x.active && compact(x.name) === compact(row.name));
+            if (team && added) { team[key] = added.code; nextStage(); touch(); }
+            $('asset-search').value = '';
+            render();
+            say('message', `أُضيف إلى ${ASSET_TEXT[key].list}: ${row.name}.`, 'good');
+        });
+    }
+    function assetInput(key, team) {
+        const text = ASSET_TEXT[key];
+        const input = el('input', { id: key + '-' + team.code, placeholder: text.cell, autocomplete: 'off' });
+        let done = false;
+        const commit = byKey => {
+            const typed = input.value.trim();
+            if (done || !typed) return;
+            const active = ASSETS[key]().filter(x => x.active), exact = active.filter(x => compact(x.name) === compact(typed));
+            const free = findAssets(freeAssets(key), typed), found = exact.length ? exact : free.length ? free : findAssets(active, typed);
+            if (found.length > 1) { say('message', `${text.list} المطابقة لما كتبته: ${found.length}. أكمل الاسم أو اختر من القائمة.`); return; }
+            done = true;
+            const cancel = () => { done = false; input.value = ''; };
+            if (!found.length) {
+                if (!confirm(`«${assetLine(typed).name}» ليس ضمن قائمة ${text.list}. هل تريد الإضافة إلى القائمة والتعيين في ${teamName(team.code)}؟`)) return cancel();
+                return addAsset(key, typed, team);
+            }
+            const others = usedBy(key, found[0].code).map(t => teamName(t.code)).join('، ');
+            if (others && !confirm(`«${found[0].name}» مع ${others} في هذا اليوم. هل تريد المشاركة مع ${teamName(team.code)} أيضًا؟`)) return cancel();
+            team[key] = found[0].code;
+            nextStage();
+            changed();
+            // للإدخال المتتابع: الانتقال إلى الخانة الفارغة التالية في العمود نفسه
+            if (byKey) shownTeams().slice(shownTeams().indexOf(team) + 1).map(t => $(key + '-' + t.code)).find(x => x instanceof HTMLInputElement)?.focus();
+        };
+        input.setAttribute('list', 'names-' + key);
+        input.setAttribute('aria-label', `${text.one}، ${teamName(team.code)}`);
+        // الاختيار من القائمة المنسدلة لا يصل على أنه كتابة، فيُسند فورًا
+        input.oninput = e => { if (!e.inputType || e.inputType === 'insertReplacementText') commit(true); };
+        input.onkeydown = e => {
+            if (e.key === 'Enter') { e.preventDefault(); commit(true); }
+            if (e.key === 'Escape') input.value = '';
+        };
+        input.onchange = () => commit(false);
+        return input;
+    }
+    function renderAssets() {
+        const key = assetStage, text = ASSET_TEXT[key], typed = $('asset-search').value.trim();
+        toggles('asset-tabs', Object.keys(ASSET_TEXT).map(k => [k, `${ASSET_TEXT[k].list} (${freeAssets(k).length})`]), key, v => { assetStage = v; $('asset-search').value = ''; renderPools(); });
+        $('asset-search').placeholder = text.search;
+        $('asset-search').setAttribute('aria-label', text.search);
+        for (const k in ASSETS) {
+            const list = ASSETS[k]().filter(x => x.active).map(x => ({ ...x, teams: usedBy(k, x.code) })).sort((a, b) => a.teams.length - b.teams.length);
+            $('names-' + k).replaceChildren(...list.map(x => el('option', { value: x.name, label: [x.name, x.type, ...x.teams.map(t => teamName(t.code))].filter(Boolean).join('، ') })));
+        }
+        const all = ASSETS[key]().filter(x => x.active || usedBy(key, x.code).length), left = freeAssets(key), found = findAssets(left, typed);
+        const nodes = found.map(x => assetPick(key, x.code));
+        if (typed && !found.length) {
+            const placed = findAssets(all, typed);
+            nodes.push(...placed.map(x => el('p', { className: 'empty', textContent: `${x.name}: ${usedBy(key, x.code).map(t => teamName(t.code)).join('، ')}` })));
+            if (!placed.length) nodes.push(el('p', { className: 'empty', textContent: 'لا توجد نتائج.' }),
+                el('button', { type: 'button', className: 'small green', textContent: `إضافة «${assetLine(typed).name}»`, onclick: () => addAsset(key, typed) }));
+        }
+        fillPool('assets', left.length, all.length, nodes, all.length ? 'وُزّعت كلها.' : 'لا يوجد شيء مسجل. اكتب الاسم أعلاه لإضافته.');
+    }
+    $('asset-search').oninput = () => { renderAssets(); showPicks(); };
+    $('asset-search').onkeydown = e => {
+        const first = e.key === 'Enter' && e.target.value.trim() && findAssets(freeAssets(assetStage), e.target.value)[0];
+        if (!first) return;
+        picked[assetStage] = { code: first.code, from: '' };
+        e.target.value = '';
+        renderPools();
+    };
     function fillPool(key, left, total, nodes, empty) {
         const list = $('list-' + key), top = list.scrollTop;
         $('left-' + key).textContent = `${left} من ${total}`;
@@ -756,10 +860,7 @@
     function renderPools() {
         const free = freeWorkers(), found = foundInPool();
         fillPool('workers', free.length, free.length + teams.reduce((n, t) => n + t.workers.length, 0), found.map(w => workerPick(w.code)), free.length ? 'لا توجد نتائج.' : 'وُزّع جميع العمال.');
-        for (const key in ASSETS) {
-            const used = new Set(teams.map(t => t[key])), all = ASSETS[key]().filter(x => x.active || used.has(x.code)), left = all.filter(x => !used.has(x.code));
-            fillPool(key, left.length, all.length, left.map(x => assetPick(key, x.code)), all.length ? 'وُزّعت كلها.' : 'أضفها من «السيارات والأجهزة».');
-        }
+        renderAssets();
         showPicks();
     }
     $('pool-search').oninput = renderPools;
