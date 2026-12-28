@@ -1,13 +1,14 @@
 -- ============================================================
--- بيانات العمال الإضافية والاستيراد الذكي  |  documents_fields  |  الإصدار v1.1  |  2026-12-28
+-- بيانات العمال الإضافية والاستيراد الذكي  |  documents_fields  |  الإصدار v1.2  |  2026-12-28
 -- يُشغّل بعد documents_v1.2.sql. ولا يهم ترتيبه مع names_split_v1.0.sql و distribution_v2.0.sql و recruitment_v2.8.sql.
 --
--- الجديد في v1.1 عن v1.0 (يحل محله، ويُشغّل فوقه مباشرة، وتبقى البيانات المستوردة كما هي):
---   * خانات المطابقة تُقرأ من جدول العمال نفسه، فتظهر كل خاناته في برنامج الوثائق، ومنها ما يُضاف إلى الجدول لاحقًا.
---     الخانة التي لا يعرفها هذا الملف تظهر للمدير وحده.
---   * نقل قيم معلومة أُضيفت من قبل إلى خانتها الأصلية في الجدول، بعد المراجعة ومع إمكان التراجع.
+-- الجديد في v1.2 (يحل محل v1.1، ويُشغّل فوقه مباشرة، وتبقى البيانات المستوردة كما هي):
+--   * يُضاف من الملف كل عامل له رقم إقامة أو رقم جواز، ولو لم تصدر إقامته بعد، ويُربط العامل المسجّل بأي منهما.
+--   * اقتراح الرقم الوظيفي التالي لمن ليس له رقم في الملف، بالترقيم نفسه الذي يستخدمه المحاسب.
+--   * تحديث بيانات العامل غير النشط والعامل الموقوفة متابعته، دون تغيير حالته إلا باختيار المستخدم.
+--   * التراجع عن الاستيراد يحذف من أضافهم من العمال، إلا من عُدّل أو استُخدم في جدول آخر بعد ذلك.
 --
--- ما الذي يضيفه (لبرنامج الوثائق v3.6):
+-- ما الذي يضيفه (لبرنامج الوثائق v3.9):
 --   * عمود رقم الجواز، وعمود extra_fields للمعلومات التي لا خانة لها في جدول العمال (مثل: تاريخ الميلاد).
 --   * جدول documents_fields: أسماء المعلومات الجديدة التي يضيفها المستخدم من ملفات Excel.
 --   * حفظ ما يستورده البرنامج، مع إمكان التراجع عن آخر استيراد.
@@ -26,8 +27,9 @@ begin;
 do $$
 begin
   if to_regprocedure('public.documents_save(jsonb)') is null or to_regprocedure('private.documents_worker_columns(jsonb,text)') is null
-     or to_regprocedure('private.documents_write_worker(text,jsonb,boolean)') is null then
-    raise exception 'شغّل documents_v1.2.sql أولًا. لم يُجرَ أي تعديل.';
+     or to_regprocedure('private.documents_write_worker(text,jsonb,boolean)') is null or to_regprocedure('private.documents_worker_links()') is null
+     or to_regclass('private.employee_numbering') is null then
+    raise exception 'شغّل recruitment_v2.5.sql و documents_v1.2.sql أولًا. لم يُجرَ أي تعديل.';
   end if;
 end $$;
 
@@ -67,6 +69,8 @@ create table if not exists private.documents_field_import_rows (
   after     jsonb not null,
   primary key (import_id, code)
 );
+-- عامل أضافه هذا الاستيراد. after فيه سجله كاملًا كما أُضيف
+alter table private.documents_field_import_rows add column if not exists added boolean not null default false;
 comment on table private.documents_field_import_rows is 'القيم قبل الاستيراد الذكي وبعده، للتراجع';
 
 alter table public.documents_fields enable row level security;
@@ -198,6 +202,30 @@ begin
   return to_jsonb(v);
 end $$;
 
+-- بيانات العامل بصيغة برنامج الوثائق، كما في documents_load
+create or replace function private.documents_core_item(w public.workers) returns jsonb
+language sql stable set search_path = '' as $$
+  select jsonb_build_object('empId', w.code, 'name', coalesce(nullif(btrim(w.name), ''), w.name_en, ''), 'iqama', coalesce(w.iqama_no, ''),
+    'serialLetter', coalesce(nullif(w.serial_letter, ''), 'C'),
+    'role', case when btrim(w.designation) = 'إداري' then 'admin' else 'worker' end,
+    'sponsorship', case when coalesce(btrim(w.sponsorship_type), '') in ('', 'على الكفالة') then 'كفالة المؤسسة' else btrim(w.sponsorship_type) end,
+    'firstIssue', coalesce(btrim(w.first_issue) = 'نعم', false),
+    'iqamaEnd', coalesce(w.iqama_end::text, ''), 'ajeerEnd', coalesce(w.ajeer_end::text, ''), 'secCoEnd', coalesce(w.sceco_card_end::text, ''),
+    'driveUrl', coalesce(w.drive_link, ''), 'notes', coalesce(w.documents_notes, ''), 'bloodType', coalesce(w.blood_type, ''),
+    'cardStatus', coalesce(w.card_status, 'active'));
+$$;
+
+-- الرقم التالي لكل نوع كفالة (A على الكفالة، O خارجية)، بالحساب نفسه في approve_worker_request
+create or replace function private.documents_next_codes() returns jsonb
+language sql stable set search_path = '' as $$
+  select jsonb_object_agg(k.letter, 1 + coalesce(greatest(
+      case when coalesce(n.separate, false) then case k.letter when 'A' then n.last_a else n.last_o end else greatest(n.last_a, n.last_o) end,
+      (select max(split_part(w.code, '-', 1)::bigint) from public.workers w
+        where w.code ~ '^[0-9]{1,15}-[AO]$' and (not coalesce(n.separate, false) or right(w.code, 1) = k.letter))), 0))
+    || jsonb_build_object('separate', coalesce(bool_or(n.separate), false))
+    from (values ('A'), ('O')) k (letter) left join private.employee_numbering n on n.id = 1;
+$$;
+
 -- 3) القراءة: المعلومات التي يحق للحساب رؤيتها
 create or replace function public.documents_fields_load() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
@@ -215,12 +243,12 @@ begin
           from public.workers w
          cross join lateral (select private.documents_field_state(w) as data) s
           join private.documents_field_list() f on (v_manager or not f.manager_only) and coalesce(private.documents_field_text(s.data -> f.col), '') <> ''
-         where w.active is not false and not w.documents_hidden
          group by w.code) v),
-    -- من لا يظهر في البرنامج، حتى يُذكر سبب عدم استيراد بياناته
+    'next', private.documents_next_codes(),
+    -- من لا يظهر في البرنامج، حتى يُعرف عند الاستيراد فلا يُضاف مرة أخرى
     'others', (select coalesce(jsonb_agg(o.item), '[]') from (
-        select jsonb_build_object('iqama', private.documents_clean_id(w.iqama_no), 'reason', case when w.active is false then 'inactive' else 'hidden' end) as item
-          from public.workers w where (w.active is false or w.documents_hidden) and private.documents_clean_id(w.iqama_no) is not null
+        select private.documents_core_item(w) || jsonb_build_object('reason', case when w.active is false then 'inactive' else 'hidden' end) as item
+          from public.workers w where w.active is false or w.documents_hidden
         union all
         select jsonb_build_object('iqama', private.documents_clean_id(r.iqama_no), 'reason', 'request')
           from public.worker_requests r where r.status = 'new' and private.documents_clean_id(r.iqama_no) is not null) o),
@@ -230,17 +258,19 @@ begin
 end $$;
 
 -- 4) الحفظ. كل شيء أو لا شيء.
--- p_data: {source, retire: مفتاح المعلومة المنقولة، newFields: [{ref, label, managerOnly}], add: [عامل بصيغة برنامج الوثائق], changes: [{code, fields: {key: {old, new}}}]}
+-- p_data: {source, retire: مفتاح المعلومة المنقولة، newFields: [{ref, label, managerOnly}], add: [عامل بصيغة برنامج الوثائق], show: [رقم وظيفي تُستأنف متابعته], changes: [{code, fields: {key: {old, new}}}]}
 -- old: القيمة التي راجعها المستخدم. إن تغيّرت بعد ذلك رُفض الحفظ، فلا يُستبدل شيء لم يره.
 create or replace function public.documents_fields_save(p_data jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
-  core constant text[] := array['name', 'iqamaEnd', 'ajeerEnd', 'secCoEnd', 'bloodType', 'cardStatus', 'sponsorship', 'role', 'serialLetter', 'firstIssue', 'driveUrl', 'notes'];
+  core constant text[] := array['name', 'iqama', 'iqamaEnd', 'ajeerEnd', 'secCoEnd', 'bloodType', 'cardStatus', 'sponsorship', 'role', 'serialLetter', 'firstIssue', 'driveUrl', 'notes'];
   v_manager boolean := private.has_role('manager');
   v_import  bigint;
   v_refs    jsonb := '{}';
   v_core    jsonb;
-  v_added   text[];
+  v_added   text[] := '{}';
+  v_code    text;
+  v_other   text;
   x         jsonb;
   c         record;
   f         record;
@@ -274,12 +304,21 @@ begin
     v_refs := v_refs || jsonb_build_object(x ->> 'ref', 'x' || v_id);
   end loop;
 
-  v_added := array(select private.documents_clean_id(e ->> 'empId') from jsonb_array_elements(coalesce(p_data -> 'add', '[]')) e);
-  if cardinality(v_added) > 0 then
-    perform public.documents_save(jsonb_build_object('add', p_data -> 'add'));
-  end if;
+  -- عامل له طلب توظيف لم يُقبل بعد يُضاف أيضًا، لأن المستخدم اختار ذلك في المراجعة
+  for x in select value from jsonb_array_elements(coalesce(p_data -> 'add', '[]')) loop
+    v_code := private.documents_clean_id(x ->> 'empId');
+    if v_code is null or char_length(v_code) > 30 then raise exception 'اكتب الرقم الوظيفي للعامل %. لم يُحفظ شيء.', x ->> 'name'; end if;
+    if exists (select 1 from public.workers t where t.code = v_code) then
+      raise exception 'الرقم الوظيفي % مستخدم لعامل آخر. اختر الملف من جديد ليُقترح رقم آخر. لم يُحفظ شيء.', v_code;
+    end if;
+    select t.code into v_other from public.workers t where private.documents_clean_id(t.iqama_no) = private.documents_clean_id(x ->> 'iqama') limit 1;
+    if found then raise exception 'رقم الإقامة % مسجّل بالرقم الوظيفي %. أعد المراجعة. لم يُحفظ شيء.', x ->> 'iqama', v_other; end if;
+    insert into public.workers (code, name) values (v_code, btrim(x ->> 'name'));
+    perform private.documents_write_worker(v_code, private.documents_worker_columns(x, null), true);
+    v_added := v_added || v_code;
+  end loop;
 
-  select coalesce(jsonb_object_agg(e ->> 'empId', e), '{}') into v_core from jsonb_array_elements(public.documents_load() -> 'workers') e;
+  select coalesce(jsonb_object_agg(t.code, private.documents_core_item(t)), '{}') into v_core from public.workers t;
 
   for x in select value from jsonb_array_elements(coalesce(p_data -> 'changes', '[]')) loop
     select * into w from public.workers t where t.code = x ->> 'code';
@@ -302,12 +341,17 @@ begin
         v_now := coalesce(private.documents_field_text(v_before -> f.col), '');
         v_values := v_values || jsonb_build_object(f.col, private.documents_field_value(f.label, f.kind, c.value ->> 'new', f.options, f.col));
       end if;
+      if v_key = 'iqama' then
+        select t.code into v_other from public.workers t where t.code <> w.code and private.documents_clean_id(t.iqama_no) = private.documents_clean_id(c.value ->> 'new') limit 1;
+        if found then raise exception 'رقم الإقامة % مسجّل بالرقم الوظيفي %. أعد المراجعة. لم يُحفظ شيء.', c.value ->> 'new', v_other; end if;
+      end if;
       -- من أُضيف في هذا الحفظ نفسه لا قيمة سابقة له (وقد يُفصل اسمه الإنجليزي تلقائيًا عند إضافته)
       if w.code <> all (v_added) and btrim(v_now) is distinct from btrim(coalesce(c.value ->> 'old', '')) then
         raise exception 'تغيّرت بيانات العامل % بعد عرضها. أعد المراجعة. لم يُحفظ شيء.', w.code;
       end if;
     end loop;
-    perform private.documents_field_write(w.code, private.documents_worker_columns(v_corep, w.designation) || v_values);
+    perform private.documents_field_write(w.code, private.documents_worker_columns(v_corep, w.designation) || v_values
+      || case when coalesce(p_data -> 'show', '[]') ? w.code then '{"documents_hidden": false}' else '{}' end::jsonb);
 
     select private.documents_field_state(t) into v_after from public.workers t where t.code = w.code;
     select coalesce(jsonb_object_agg(k.key, v_before -> k.key), '{}'), coalesce(jsonb_object_agg(k.key, v_after -> k.key), '{}')
@@ -316,11 +360,16 @@ begin
     if v_after <> '{}' then
       v_workers := v_workers + 1;
       v_count := v_count + (select count(*) from jsonb_object_keys(v_after));
-      if v_import is not null then
+      if v_import is not null and w.code <> all (v_added) then
         insert into private.documents_field_import_rows (import_id, code, before, after) values (v_import, w.code, v_before, v_after);
       end if;
     end if;
   end loop;
+
+  if v_import is not null then
+    insert into private.documents_field_import_rows (import_id, code, before, after, added)
+    select v_import, t.code, '{}', private.documents_field_state(t), true from public.workers t where t.code = any (v_added);
+  end if;
 
   -- معلومة نُقلت كل قيمها إلى خانة أصلية: لا تظهر بعد الآن، وتعود بالتراجع. وإن بقيت لها قيمة بقيت ظاهرة
   update public.documents_fields d set hidden_by = coalesce(v_import, 0)
@@ -334,7 +383,7 @@ exception
     raise exception 'إحدى القيم غير مقبولة. لم يُحفظ شيء.';
 end $$;
 
--- 5) التراجع عن آخر استيراد. ما عُدّل بعده يبقى كما هو، ومن أُضيف من العمال لا يُحذف
+-- 5) التراجع عن آخر استيراد. ما عُدّل بعده يبقى كما هو. ومن أضافه من العمال يُحذف، إلا من عُدّل أو استُخدم في جدول آخر بعده
 create or replace function public.documents_fields_undo(p_id bigint) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -344,6 +393,10 @@ declare
   v_back    jsonb;
   v_restored int := 0;
   v_kept    int := 0;
+  v_removed int := 0;
+  v_stay    text[] := '{}';
+  v_used    boolean;
+  l         record;
 begin
   perform private.require_role('documents');
   lock table public.workers in share row exclusive mode;
@@ -356,6 +409,20 @@ begin
   for r in select * from private.documents_field_import_rows d where d.import_id = p_id loop
     select private.documents_field_state(t) into v_now from public.workers t where t.code = r.code;
     if not found then continue; end if;
+    if r.added then
+      v_used := v_now is distinct from r.after;
+      for l in select * from private.documents_worker_links() loop
+        exit when v_used;
+        execute format('select exists (select 1 from %s q where q.%I::text = $1)', l.tbl, l.col) into v_used using r.code;
+      end loop;
+      if v_used or exists (select 1 from public.worker_requests q where q.employee_code = r.code) then
+        v_stay := v_stay || r.code;
+      else
+        delete from public.workers t where t.code = r.code;
+        v_removed := v_removed + 1;
+      end if;
+      continue;
+    end if;
     select coalesce(jsonb_object_agg(a.key, coalesce(r.before -> a.key, 'null')), '{}') into v_back
       from jsonb_each(r.after) a where coalesce(v_now -> a.key, 'null') = a.value; -- القيمة المحذوفة تُسجَّل null
     v_kept := v_kept + (select count(*) from jsonb_each(r.after) a where coalesce(v_now -> a.key, 'null') <> a.value);
@@ -369,7 +436,7 @@ begin
    where f.hidden_by = p_id and not exists (select 1 from public.documents_fields g where g.hidden_by is null
            and lower(private.documents_name_key(g.label)) = lower(private.documents_name_key(f.label)));
   update private.documents_field_imports i set undone_at = now() where i.id = p_id;
-  return jsonb_build_object('restored', v_restored, 'kept', v_kept);
+  return jsonb_build_object('restored', v_restored, 'kept', v_kept, 'removed', v_removed, 'stay', to_jsonb(v_stay));
 end $$;
 
 -- 6) الصلاحيات
@@ -377,7 +444,8 @@ revoke all on private.documents_field_imports, private.documents_field_import_ro
 revoke all on all sequences in schema private from public, anon, authenticated;
 revoke all on sequence public.documents_fields_id_seq from public, anon, authenticated;
 revoke all on function private.documents_field_list(), private.documents_field_state(public.workers), private.documents_field_write(text, jsonb),
-  private.documents_field_value(text, text, text, text[], text), private.documents_field_text(jsonb) from public, anon, authenticated;
+  private.documents_field_value(text, text, text, text[], text), private.documents_field_text(jsonb),
+  private.documents_core_item(public.workers), private.documents_next_codes() from public, anon, authenticated;
 revoke all on function public.documents_fields_load(), public.documents_fields_save(jsonb), public.documents_fields_undo(bigint) from public, anon, authenticated;
 grant execute on function public.documents_fields_load(), public.documents_fields_save(jsonb), public.documents_fields_undo(bigint) to authenticated;
 
@@ -401,6 +469,8 @@ select * from (
   union all
   select 5, 'معلومات أُضيفت من ملفات Excel', coalesce(string_agg(l.label, '، ' order by l.pos), 'لا يوجد') from private.documents_field_list() l where l.custom
   union all
-  select 6, 'عدد العمال الحاليين (لم تتغير بياناتهم)', count(*)::text from public.workers
+  select 6, 'الرقم الوظيفي التالي المقترح', (n.j ->> 'A') || '-A' || '، ' || (n.j ->> 'O') || '-O' from (select private.documents_next_codes() as j) n
+  union all
+  select 7, 'عدد العمال الحاليين (لم تتغير بياناتهم)', count(*)::text from public.workers
 ) report
 order by 1;
