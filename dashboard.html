@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- لوحة توزيع الفرق | الإصدار v3.3 | 2026-12-29 -->
+<!-- لوحة توزيع الفرق | الإصدار v3.4 | 2026-12-29 -->
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
@@ -146,6 +146,12 @@
         .bench td:first-child { white-space: nowrap; }
         td.names input { margin-top: .3rem; min-height: 38px; font-size: .85rem; }
         td.asset .pick + .pick, td.asset input:not(:first-child) { margin-top: .3rem; }
+        .bench td input.notes { margin-top: .3rem; min-height: 38px; font-size: .85rem; }
+        .columns { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .6rem; }
+        .columns small { display: block; overflow: hidden; color: #475569; text-overflow: ellipsis; white-space: nowrap; }
+        #import-body details { margin: 1rem 0; }
+        #import-body input[type=checkbox] { width: 24px; min-width: 24px; min-height: 24px; }
+        .import-buttons { position: sticky; bottom: 0; padding: .6rem 0; background: #fff; }
         .put { display: none; }
         .picking .put { display: block; }
         .picking .put + .tag { display: none; }
@@ -194,7 +200,7 @@
         <nav class="tabs" id="pages"></nav>
         <section class="card controls" id="day-controls">
             <div><label for="date">تاريخ العمل</label><input type="date" id="date" required></div>
-            <div class="buttons"><button type="button" class="plain" id="copy">نسخ آخر توزيع</button></div>
+            <div class="buttons"><button type="button" class="plain" id="copy">نسخ آخر توزيع</button><button type="button" class="plain" id="import">استيراد من Excel</button></div>
         </section>
 
         <div id="page-teams">
@@ -252,12 +258,20 @@
             <div class="buttons" id="save-buttons"></div>
         </section>
     </div>
-    <footer>v3.3</footer>
+    <footer>v3.4</footer>
 </main>
 
 <dialog id="free-dialog" aria-labelledby="free-title"><header><h2 id="free-title">العمال المتاحون</h2><button type="button" data-close>إغلاق</button></header><div id="free-list"></div></dialog>
 <dialog id="manage-dialog" aria-labelledby="manage-title"><header><h2 id="manage-title">السيارات والأجهزة</h2><button type="button" data-close>إغلاق</button></header>
     <div><p id="manage-message" class="notice" role="status" hidden></p><div id="manage-body"></div></div></dialog>
+<dialog id="import-dialog" class="wide-dialog" aria-labelledby="import-title"><header><h2 id="import-title">الاستيراد الذكي من Excel</h2><button type="button" data-close>إغلاق</button></header>
+    <div><p id="import-message" class="notice" role="status" hidden></p><p class="hint" id="import-day"></p>
+        <div id="import-start">
+            <div class="field"><label for="import-file">ملف التوزيع (xlsx أو csv)</label><input type="file" id="import-file" accept=".xlsx,.xlsm,.csv,.txt,.tsv"></div>
+            <div class="field"><label for="import-text">أو انسخ الجدول من Excel مع عناوينه والصقه هنا</label><textarea id="import-text" rows="6"></textarea></div>
+            <button type="button" id="import-read">قراءة الجدول</button>
+        </div>
+        <div id="import-body"></div></div></dialog>
 <dialog id="start-dialog" aria-labelledby="start-title"><header><h2 id="start-title">تاريخ المباشرة</h2><button type="button" data-close>إغلاق</button></header>
     <form id="start-form" style="padding: 1rem;"><p class="notice" id="start-message" role="status" hidden></p><p id="start-names"></p>
         <div class="field"><label for="start-date">تاريخ المباشرة</label><input type="date" id="start-date"></div>
@@ -324,7 +338,7 @@
             showLogin('انتهت الجلسة. سجّل الدخول من جديد' + (dirty ? '، وستجد تعديلاتك غير المحفوظة كما هي.' : '.'));
             throw new Error('انتهت الجلسة. سجّل الدخول من جديد.');
         }
-        if (problem.code === 'PGRST202') throw new Error('لم يُشغَّل ملف قاعدة البيانات الخاص بهذه اللوحة بعد (distribution_v2.1.sql).');
+        if (problem.code === 'PGRST202') throw new Error('لم يُشغَّل ملف قاعدة البيانات الخاص بهذه اللوحة بعد (distribution_v2.2.sql).');
         throw new Error(/[\u0600-\u06ff]/.test(problem.message || '') ? problem.message : `حدثت مشكلة في النظام (${res.status}).`);
     }
 
@@ -351,7 +365,7 @@
     const teamName = code => teamNames[code] || 'فرقة ' + Number(code.slice(1));
     const areaName = id => areas.find(a => a.id === id)?.name || 'بلا مكتب';
     const nextTeam = area_id => ({ code: 'T' + String(Math.max(0, ...teams.map(number)) + 1).padStart(2, '0'),
-        area_id, work_type: '', supervisor_code: '', vehicle_code: '', device_code: '', device2_code: '', leader_code: '', workers: [] });
+        area_id, work_type: '', supervisor_code: '', vehicle_code: '', device_code: '', device2_code: '', leader_code: '', notes: '', workers: [] });
     const isEmpty = t => !t.workers.length;
     const teamOf = code => teams.find(t => t.workers.includes(code));
     const shownTeams = () => teams.filter(t => filter === 'all' || t.area_id === filter);
@@ -595,6 +609,10 @@
             select.value = team.leader_code;
             return select;
         }],
+        ['notes', 'ملاحظات', team => {
+            const input = el('input', { value: team.notes || '', maxLength: 1000, className: 'notes', placeholder: 'ملاحظات', title: team.notes || '', oninput: () => { team.notes = input.value.trim(); if (!dirty) { touch(); renderStats(); renderState(); } } });
+            return input;
+        }],
         ['device2_code', 'جهاز إضافي', team => assetSelect(team, 'device2_code', devices, 'اختر الجهاز')]
     ];
     // الجهاز الإضافي متاح للفرقة التي فيها أربعة عمال أو أكثر
@@ -639,10 +657,10 @@
         return remove;
     }
     function teamCard(team) {
-        const name = teamName(team.code), [area, supervisor, type, device, vehicle, leader, device2] = FIELDS.map(f => control(team, f, true));
+        const name = teamName(team.code), [area, supervisor, type, device, vehicle, leader, notes, device2] = FIELDS.map(f => control(team, f, true));
         return el('article', { className: 'card team', id: 'team-' + team.code },
             el('header', {}, el('h2', { textContent: name }), el('span', { className: 'tag', textContent: workersText(team.workers.length) }), removeButton(team)),
-            el('div', { className: 'body' }, el('div', { className: 'pair' }, area, supervisor, type, device, vehicle, leader, extraDevice(team) && team.device_code || team.device2_code ? device2 : null), extraWarning(team), ...sharedWarnings(team),
+            el('div', { className: 'body' }, el('div', { className: 'pair' }, area, supervisor, type, device, vehicle, leader, extraDevice(team) && team.device_code || team.device2_code ? device2 : null), notes, extraWarning(team), ...sharedWarnings(team),
                 ...team.workers.map(code => {
                     const w = workers.get(code);
                     const out = el('button', { type: 'button', className: 'icon', textContent: '×', title: 'إزالة من الفرقة', onclick: () => {
@@ -669,7 +687,7 @@
                 $('team-' + team.code).scrollIntoView({ block: 'center' });
             } }), put, el('span', { className: 'tag', textContent: workersText(team.workers.length) })),
             el('td', { className: 'names' }, el('div', { className: 'picks' }, ...team.workers.map(code => workerPick(code, team))), workerInput(team)),
-            area, type, supervisor, asset('device_code', extraWarning(team), deviceShared), asset('vehicle_code', vehicleShared), removeButton(team)];
+            area, el('td', {}, type, control(team, FIELDS.find(f => f[0] === 'notes'), false)), supervisor, asset('device_code', extraWarning(team), deviceShared), asset('vehicle_code', vehicleShared), removeButton(team)];
         }));
         [...node.tBodies[0].rows].forEach((row, i) => { row.dataset.team = list[i].code; });
         return node;
@@ -1125,7 +1143,7 @@
             areaOf = copied.length ? Object.fromEntries(copied) : defaultAreas(data);
             const keep = (set, code) => set.has(code) ? code : '';
             teams = data.day.teams.map(t => ({ ...t, area_id: a.has(t.area_id) ? t.area_id : null, supervisor_code: areaOf[t.supervisor_code] ? t.supervisor_code : '',
-                vehicle_code: keep(v, t.vehicle_code), device_code: keep(d, t.device_code), device2_code: keep(d, t.device2_code), leader_code: keep(w, t.leader_code), workers: t.workers.filter(c => w.has(c)) }));
+                vehicle_code: keep(v, t.vehicle_code), device_code: keep(d, t.device_code), device2_code: keep(d, t.device2_code), leader_code: keep(w, t.leader_code), notes: '', workers: t.workers.filter(c => w.has(c)) }));
             for (const t of teams) if (t.supervisor_code) t.area_id = areaOf[t.supervisor_code];
             clearPicks();
             changed();
@@ -1158,15 +1176,341 @@
         });
     }
 
+    // ===== الاستيراد الذكي من Excel =====
+    // يُقرأ الملف في المتصفح نفسه ولا يُرسل إلى أي جهة. ولا يُحفظ اليوم إلا بزر الحفظ أو الاعتماد
+    const IMPORT_FIELDS = [
+        ['', 'تجاهل العمود'], ['number', 'رقم الفرقة'], ['workers', 'اسم عامل'], ['area', 'المكتب'], ['work_type', 'نوع العمل'], ['supervisor', 'المشرف'],
+        ['device', 'الجهاز'], ['vehicle', 'السيارة'], ['leader', 'مسؤول الفريق'], ['notes', 'ملاحظات']
+    ];
+    const HEADERS = [
+        ['number', /^(م|ت|#|no\.?|رقم|مسلسل|الرقم|رقم الفرقه|رقم الفريق)$/], ['leader', /مسؤول|مسئول|قائد|ليدر|leader/], ['supervisor', /مشرف|supervisor/],
+        ['workers', /^(ال)?(فرقه|فريق|عامل|عمال|عضو|اعضاء|اسم|اسماء)( (ال)?(عامل|عمال|فرقه|فريق))?$|worker|^team$/], ['area', /مكتب|منطقه|office|area/],
+        ['work_type', /نوع|(^| )(ال)?عمل$|work type/], ['device', /ديفايس|دفايس|جهاز|اجهزه|device/], ['vehicle', /سياره|سيارات|مركبه|لوحه|car|vehicle/], ['notes', /ملاحظ|note/]
+    ];
+    // ترتيب أعمدة جدول الشركة، ويُستخدم إن لُصقت الأسطر دون عناوين
+    const DEFAULT_COLUMNS = ['number', 'workers', 'workers', 'workers', 'area', 'work_type', 'supervisor', 'device', 'vehicle', 'notes'];
+    const headerField = text => HEADERS.find(([, pattern]) => pattern.test(plain(text).replace(/[\s_-]*\d+$/, '')))?.[0] || '';
+
+    async function readZip(buffer) {
+        const view = new DataView(buffer), bytes = new Uint8Array(buffer), files = new Map();
+        let end = buffer.byteLength - 22;
+        while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end--;
+        if (end < 0) throw new Error('هذا الملف ليس ملف Excel بصيغة xlsx. احفظه من Excel بهذه الصيغة، أو انسخ الجدول والصقه.');
+        for (let i = view.getUint16(end + 10, true), at = view.getUint32(end + 16, true); i > 0; i--) {
+            const nameLength = view.getUint16(at + 28, true);
+            files.set(new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + nameLength)), { method: view.getUint16(at + 10, true), size: view.getUint32(at + 20, true), start: view.getUint32(at + 42, true) });
+            at += 46 + nameLength + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
+        }
+        return async name => {
+            const f = files.get(name);
+            if (!f) return null;
+            const from = f.start + 30 + view.getUint16(f.start + 26, true) + view.getUint16(f.start + 28, true), data = bytes.subarray(from, from + f.size);
+            const text = f.method ? await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text() : new TextDecoder().decode(data);
+            return new DOMParser().parseFromString(text, 'application/xml');
+        };
+    }
+    const tags = (node, name) => node ? [...node.getElementsByTagNameNS('*', name)] : [];
+    const columnIndex = ref => [...ref.replace(/[^A-Z]/g, '')].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
+    async function readWorkbook(buffer) {
+        const open = await readZip(buffer), book = await open('xl/workbook.xml');
+        if (!book) throw new Error('تعذّرت قراءة الملف. احفظه من Excel بصيغة xlsx، أو انسخ الجدول والصقه.');
+        const links = new Map(tags(await open('xl/_rels/workbook.xml.rels'), 'Relationship').map(r => [r.getAttribute('Id'), r.getAttribute('Target')]));
+        // نص الخلية دون الكتابة الصوتية المرافقة لبعض اللغات
+        const textOf = node => tags(node, 't').filter(t => t.parentNode.localName !== 'rPh').map(t => t.textContent).join('');
+        const strings = tags(await open('xl/sharedStrings.xml'), 'si').map(textOf);
+        const sheets = [];
+        for (const sheet of tags(book, 'sheet')) {
+            if (/hidden/i.test(sheet.getAttribute('state') || '')) continue;
+            const id = [...sheet.attributes].find(a => a.localName === 'id' && a.name !== 'id')?.value, target = links.get(id) || '';
+            const xml = await open(target.startsWith('/') ? target.slice(1) : 'xl/' + target), rows = [];
+            for (const row of tags(xml, 'row')) {
+                const cells = [];
+                for (const c of tags(row, 'c')) {
+                    const type = c.getAttribute('t'), value = tags(c, 'v')[0]?.textContent ?? '';
+                    cells[c.getAttribute('r') ? columnIndex(c.getAttribute('r')) : cells.length] = type === 's' ? strings[value] ?? '' : type === 'inlineStr' ? textOf(c) : type === 'e' ? '' : type || !value ? value : String(Number(value));
+                }
+                rows[(Number(row.getAttribute('r')) || rows.length + 1) - 1] = cells;
+            }
+            // الخلية المدمجة رأسيًا تخص كل أسطرها، مثل مكتب واحد لعدة فرق
+            for (const m of tags(xml, 'mergeCell')) {
+                const [a, b] = m.getAttribute('ref').split(':'), col = columnIndex(a), first = parseInt(a.replace(/\D/g, ''), 10) - 1, last = parseInt((b || a).replace(/\D/g, ''), 10) - 1;
+                for (let r = first + 1; r <= last && r < rows.length; r++) (rows[r] ??= [])[col] = rows[first]?.[col] ?? '';
+            }
+            sheets.push({ name: sheet.getAttribute('name'), rows: cleanRows(rows) });
+        }
+        return sheets.filter(s => s.rows.length);
+    }
+    const cleanRows = rows => Array.from(rows, row => Array.from(row || [], c => String(c ?? '').replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').replace(/[^\S\n]+/g, ' ').trim())).filter(row => row.some(Boolean));
+    function readText(text) {
+        const mark = ['\t', ';', ','].find(x => text.includes(x)) || '\t', rows = [[]];
+        let cell = '', quoted = false;
+        for (let i = 0; i <= text.length; i++) {
+            const c = text[i];
+            if (quoted && c !== undefined) { if (c !== '"') cell += c; else if (text[i + 1] === '"') { cell += c; i++; } else quoted = false; }
+            else if (c === '"' && !cell) quoted = true;
+            else if (c === mark || c === '\n' || c === undefined) { rows.at(-1).push(cell); cell = ''; if (c === '\n') rows.push([]); }
+            else if (c !== '\r') cell += c;
+        }
+        return cleanRows(rows);
+    }
+
+    // المطابقة: الرقم الوظيفي، ثم الاسم كاملًا أو مختصرًا، ثم كل الكلمات المكتوبة. وما اختلف إملاؤه يُقترح ولا يُعتمد وحده
+    const nameWords = s => bare(s).replace(/[().\-_*]/g, ' ').replace(/(^| )(عبد|ابو|ابن|بن) /g, '$1$2').split(' ').filter(Boolean);
+    function near(a, b) {
+        if (a === b) return true;
+        const limit = Math.min(a.length, b.length) >= 6 ? 2 : Math.min(a.length, b.length) >= 3 ? 1 : 0;
+        if (!limit || Math.abs(a.length - b.length) > limit) return false;
+        let line = Array.from({ length: b.length + 1 }, (_, i) => i);
+        for (let i = 1; i <= a.length; i++) line = line.reduce((next, up, j) => [...next, j ? Math.min(up + 1, next[j - 1] + 1, line[j - 1] + (a[i - 1] !== b[j - 1])) : i], []);
+        return line[b.length] <= limit;
+    }
+    function matchPerson(typed, list) {
+        const words = nameWords(typed), key = words.join(' '), has = (x, test) => words.every(w => [...x.words, ...x.english].some(y => test(w, y)));
+        const people = list.map(w => ({ w, words: nameWords(w.name), english: nameWords(w.name_en || ''), short: nameWords((shortNames.get(w.code) || '').replace(/\(.*\)/, '')).join(' ') }));
+        const code = typed.match(/\d{3,}(-[AO])?/i)?.[0].toUpperCase();
+        const steps = [people.filter(x => code && (x.w.code === code || x.w.code.split('-')[0] === code)), people.filter(x => words.length > 1 && x.words.join(' ') === key),
+            words.length ? people.filter(x => has(x, (a, b) => a === b)) : []];
+        const found = steps.find(s => s.length) || [];
+        if (found.length === 1) return { code: found[0].w.code, options: [] };
+        const options = found.length ? found : words.length ? people.filter(x => has(x, near)) : [];
+        return { code: '', options: options.map(x => x.w.code) };
+    }
+    function matchAsset(typed, list) {
+        const key = compact(typed), words = plain(typed).split(' '), digits = plain(typed).replace(/\D/g, '');
+        const steps = [list.filter(x => compact(x.name) === key), list.filter(x => { const own = plain(x.name + ' ' + x.type).split(' '); return words.every(w => own.includes(w)); }),
+            digits.length >= 3 ? list.filter(x => x.name && plain(x.name).replace(/\D/g, '') === digits) : []];
+        const found = steps.find(s => s.length) || [];
+        return found.length === 1 ? found[0].code : '';
+    }
+
+    const NOTHING = /^([-–—_.×xX0\s]*|لا يوجد|لايوجد|بدون|لا|فارغ)$/;
+    const parts = (text, pattern) => text.split(pattern).map(x => x.trim()).filter(x => !NOTHING.test(x));
+    let imported = null;  // { sheets, sheet, head, titles, fields, picks: { مفتاح: اختيار }, skip: أرقام فرق مستبعدة }
+
+    function openSheets(sheets) {
+        if (!sheets.length) throw new Error('لا توجد بيانات في الملف.');
+        const score = rows => Math.max(...rows.slice(0, 20).map(row => new Set(row.map(headerField).filter(Boolean)).size));
+        imported = { sheets, sheet: sheets.reduce((best, s, i) => score(s.rows) > score(sheets[best].rows) ? i : best, 0) };
+        openSheet();
+    }
+    function openSheet() {
+        const { rows } = imported.sheets[imported.sheet], found = rows.slice(0, 20).map(row => new Set(row.map(headerField).filter(Boolean)).size), best = Math.max(...found);
+        const width = Math.max(...rows.map(r => r.length));
+        imported.head = best >= 2 ? found.indexOf(best) : -1;
+        const titles = rows[imported.head] || [];
+        imported.titles = Array.from({ length: width }, (_, i) => titles[i] || 'العمود ' + (i + 1));
+        imported.fields = Array.from({ length: width }, (_, i) => imported.head < 0 ? DEFAULT_COLUMNS[i] || '' : headerField(titles[i] || ''));
+        imported.picks = {};
+        imported.skip = new Set();
+        renderImport();
+    }
+    // كل سطر فرقة برقمها. والسطر الذي بلا رقم يكمل الفرقة التي فوقه، كفرقة من أربعة عمال في سطرين
+    function importRows() {
+        const { rows } = imported.sheets[imported.sheet], { fields, head } = imported, list = [], numbered = fields.includes('number');
+        rows.forEach((row, r) => {
+            if (r <= head || head >= 0 && row.join('|') === rows[head].join('|')) return;
+            const all = field => fields.flatMap((f, i) => f === field && row[i] && !NOTHING.test(row[i]) ? [{ text: row[i], at: r + ':' + i }] : []), one = field => all(field).map(x => x.text).join('، ');
+            const number = parseInt(plain(all('number')[0]?.text || '').replace(/\D/g, ''), 10) || 0;
+            const names = all('workers').flatMap(x => parts(x.text, /[\n،,;؛+/&]| - /).map((text, i) => ({ text, key: `w:${x.at}:${i}` })));
+            const leader = one('leader').split('\n')[0];
+            const item = { number, names, leader, area: one('area'), work_type: one('work_type').replace(/\s+/g, ' '), supervisor: one('supervisor'), vehicle: one('vehicle').replace(/\s+/g, ' '),
+                devices: all('device').flatMap(x => parts(x.text, /[\n،,+]/)), notes: all('notes').map(x => x.text) };
+            const rest = item.area || item.work_type || item.supervisor || item.vehicle || item.devices.length;
+            const last = list.at(-1), same = last && (number ? last.number === number : numbered && (names.length || rest)) ? last : null;
+            if (same) {
+                same.names.push(...names);
+                for (const d of item.devices) if (!same.devices.includes(d)) same.devices.push(d);
+                for (const n of item.notes) if (!same.notes.includes(n)) same.notes.push(n);
+                for (const [key, title] of [['leader', 'مسؤول الفريق'], ['area', 'المكتب'], ['work_type', 'نوع العمل'], ['supervisor', 'المشرف'], ['vehicle', 'السيارة']]) {
+                    if (item[key] && same[key] && plain(item[key]) !== plain(same[key])) same.notes.push(`${title} في السطر التالي: ${item[key]}`);
+                    same[key] ||= item[key];
+                }
+            } else if (names.length || rest) {
+                // رقم تكرر لفرقة أخرى في موضع بعيد: فرقة مستقلة برقم جديد
+                if (number && list.some(x => x.number === number)) { item.number = 0; item.notes.push('رقم الفرقة في الملف: ' + number); }
+                list.push(item);
+            }
+        });
+        const taken = new Set(list.map(x => x.number));
+        for (const x of list) if (!x.number || x.number > 999) { let n = 1; while (taken.has(n)) n++; x.number = n; taken.add(n); }
+        return list.sort((a, b) => a.number - b.number);
+    }
+    // يحوّل الأسطر إلى قائمة قرارات: ما طابق وحده، وما يحتاج إلى اختيار، وما سيُضاف
+    function importPlan() {
+        const rows = importRows().filter(x => !imported.skip.has(x.number)), entries = new Map(), picks = imported.picks;
+        const people = [...workers.values()].filter(w => w.active), seen = new Map();
+        const entry = (key, kind, text, number, make) => {
+            if (!entries.has(key)) { const found = make(); entries.set(key, { key, kind, text, numbers: [], options: [], ...found, pick: picks[key] ?? found.pick }); }
+            entries.get(key).numbers.push(number);
+            return entries.get(key);
+        };
+        for (const row of rows) {
+            row.entries = row.names.map(x => entry(x.key, 'worker', x.text, row.number, () => { const m = matchPerson(x.text, people); return { pick: m.code, options: m.options }; }));
+            for (const e of row.entries) if (e.pick && e.pick !== 'skip') { if (seen.has(e.pick)) { e.twice = seen.get(e.pick); e.double = e.pick; e.pick = ''; } else seen.set(e.pick, row.number); }
+            if (row.leader) row.leaderEntry = matchPerson(row.leader, row.entries.map(e => workers.get(e.pick)).filter(Boolean)).code;
+            if (row.area) row.areaEntry = entry('a:' + compact(row.area), 'area', row.area, row.number, () => {
+                const key = compact(row.area).replace(/^(مكتب|منطقه)/, ''), a = areas.find(x => x.active && compact(x.name).replace(/^(مكتب|منطقه)/, '').replace(/^ال/, '') === key.replace(/^ال/, ''));
+                return { pick: a ? 'c:' + a.id : 'new' };
+            });
+            if (row.supervisor) row.supervisorEntry = entry('s:' + bare(row.supervisor), 'supervisor', row.supervisor, row.number, () => {
+                const own = matchPerson(row.supervisor, supervisors.filter(s => s.active).map(s => ({ code: s.code, name: s.name, name_en: workers.get(s.worker_code)?.name_en })));
+                if (own.code) return { pick: 'c:' + own.code };
+                const other = own.options.length ? { code: '', options: [] } : matchPerson(row.supervisor, people);
+                return { pick: other.code ? 'w:' + other.code : '', options: [...own.options.map(c => 'c:' + c), ...other.options.map(c => 'w:' + c)] };
+            });
+            const asset = (key, text) => entry(key[0] + ':' + compact(text), key, text, row.number, () => {
+                const list = ASSETS[key](), code = matchAsset(text, list.filter(x => x.active)) || list.find(x => compact(x.name) === compact(text))?.code;
+                return { pick: code ? 'c:' + code : text.length <= (key === 'vehicle_code' ? 30 : 80) ? 'new' : '' };
+            });
+            if (row.vehicle) row.vehicleEntry = asset('vehicle_code', row.vehicle);
+            row.deviceEntries = row.devices.map(text => asset('device_code', text));
+        }
+        return { rows, entries: [...entries.values()] };
+    }
+
+    const KIND_TEXT = { worker: 'عامل', area: 'مكتب', supervisor: 'مشرف', vehicle_code: 'سيارة', device_code: 'جهاز' };
+    const personText = code => { const w = workers.get(code); return w ? `${w.name} (\u2066${code}\u2069)` : code; };
+    function pickText(e) {
+        const [type, code] = [e.pick.slice(0, 2), e.pick.slice(2)];
+        if (e.kind === 'worker') return personText(e.pick);
+        if (e.pick === 'new') return 'سيُضاف إلى القائمة';
+        if (type === 'w:') return 'سيُعيَّن مشرفًا: ' + personText(code);
+        if (e.kind === 'area') return areaName(Number(code));
+        if (e.kind === 'supervisor') return supervisors.find(s => s.code === code)?.name;
+        const x = ASSETS[e.kind]().find(a => a.code === code);
+        return x.name + (x.active ? '' : ' (موقوف، وسيُفعَّل)');
+    }
+    function importSelect(e) {
+        const all = e.kind === 'worker' ? [...workers.values()].filter(w => w.active).map(w => [w.code, personText(w.code)])
+            : e.kind === 'area' ? areas.filter(a => a.active).map(a => ['c:' + a.id, a.name])
+            : e.kind === 'supervisor' ? [...supervisors.filter(s => s.active).map(s => ['c:' + s.code, s.name]), ...[...workers.values()].filter(w => w.active && !supervisors.some(s => s.active && s.worker_code === w.code)).map(w => ['w:' + w.code, 'تعيين مشرف: ' + personText(w.code)])]
+            : ASSETS[e.kind]().filter(x => x.active).map(x => ['c:' + x.code, x.name + (x.type ? ` (${x.type})` : '')]);
+        const near = e.options.map(value => all.find(([v]) => v === value)).filter(Boolean);
+        const group = (label, list) => { const g = el('optgroup', { label }); g.append(...list.map(([value, text]) => new Option(text, value))); return g; };
+        const select = el('select', { onchange: () => { imported.picks[e.key] = select.value; renderImport(); } }, new Option('اختر', ''), new Option('يُكتب في الملاحظات فقط', 'skip'),
+            ...e.kind === 'worker' || e.kind === 'supervisor' ? [] : [new Option('إضافة إلى القائمة', 'new')], near.length ? group('الأقرب', near) : '', group('الكل', all));
+        select.value = e.pick;
+        select.setAttribute('aria-label', 'مطابقة ' + e.text);
+        return select;
+    }
+    function renderImport() {
+        const top = $('import-dialog').scrollTop, box = $('import-body');
+        $('import-start').hidden = !!imported;
+        if (!imported) { box.replaceChildren(); return; }
+        const { rows, entries } = importPlan(), sheet = imported.sheets[imported.sheet], sample = i => sheet.rows.slice(imported.head + 1).map(r => r[i]).find(Boolean) || '';
+        const waiting = entries.filter(e => !e.pick), done = entries.filter(e => e.pick), adding = done.filter(e => e.pick === 'new' || e.pick.startsWith('w:'));
+        const where = e => 'فرقة ' + [...new Set(e.numbers)].slice(0, 6).join('، ') + (new Set(e.numbers).size > 6 ? '، …' : '');
+        const line = e => [KIND_TEXT[e.kind], el('td', {}, el('strong', { textContent: e.text }), e.twice ? el('p', { className: 'warn', textContent: `${personText(e.double)} مكتوب أيضًا في فرقة ${e.twice}.` }) : null), where(e)];
+        const suggest = e => el('td', {}, importSelect(e), e.kind === 'worker' && e.options.length && e.options.length <= 4 ? el('div', { className: 'picks', style: 'margin-top: .3rem' }, ...e.options.map(code =>
+            el('button', { type: 'button', className: 'small plain', textContent: personText(code), onclick: () => { imported.picks[e.key] = code; renderImport(); } }))) : null);
+        const change = e => el('td', {}, pickText(e) + ' ', el('button', { type: 'button', className: 'link', textContent: 'تغيير', onclick: () => { imported.picks[e.key] = ''; renderImport(); } }));
+        const settled = done.filter(e => e.pick !== 'skip'), skipped = done.filter(e => e.pick === 'skip');
+        const fold = (title, open, ...content) => { const d = el('details', { open }, el('summary', { textContent: title }), ...content); d.dataset.fold = title.replace(/\d+/g, ''); return d; };
+        const wasOpen = new Map([...box.querySelectorAll('details')].map(d => [d.dataset.fold, d.open]));
+        box.replaceChildren(
+            imported.sheets.length > 1 ? el('div', { className: 'field' }, el('label', { htmlFor: 'import-sheet', textContent: 'ورقة العمل' }), Object.assign(el('select', { id: 'import-sheet', onchange: e => { imported.sheet = Number(e.target.value); openSheet(); } },
+                ...imported.sheets.map((s, i) => new Option(s.name, i))), { value: String(imported.sheet) })) : '',
+            fold('أعمدة الجدول', true, el('p', { className: 'hint', textContent: 'راجع محتوى كل عمود، وغيّره إن لزم.' }), el('div', { className: 'columns' }, ...imported.titles.map((title, i) => {
+                const select = el('select', { id: 'import-column-' + i, onchange: () => { imported.fields[i] = select.value; imported.picks = {}; renderImport(); } }, ...IMPORT_FIELDS.map(([value, text]) => new Option(text, value)));
+                select.value = imported.fields[i];
+                return el('div', {}, el('label', { htmlFor: select.id, textContent: title }), select, el('small', { textContent: sample(i) ? 'مثال: ' + sample(i).slice(0, 40) : 'العمود فارغ' }));
+            }))),
+            el('h3', { textContent: `يحتاج إلى اختيارك (${waiting.length})` }),
+            el('p', { className: 'hint', textContent: waiting.length ? 'ما تتركه دون اختيار لا يضيع: يُكتب في ملاحظات فرقته.' : 'طوبقت كل البيانات.' }),
+            waiting.length ? el('div', { className: 'scroll', id: 'import-waiting' }, table(['النوع', 'المكتوب في الملف', 'الفرقة', 'المطابق في القاعدة'], waiting.map(e => [...line(e), suggest(e)]))) : '',
+            adding.length ? el('p', { className: 'notice good', textContent: `سيُضاف أو يُعيَّن: ${adding.map(e => `${KIND_TEXT[e.kind]} «${e.text}»`).join('، ')}.` }) : '',
+            fold(`ما طوبق تلقائيًا أو باختيارك (${settled.length})`, false, el('div', { className: 'scroll' }, table(['النوع', 'المكتوب في الملف', 'الفرقة', 'المطابق في القاعدة'], settled.map(e => [...line(e), change(e)])))),
+            skipped.length ? fold(`يُكتب في الملاحظات فقط (${skipped.length})`, false, el('div', { className: 'scroll' }, table(['النوع', 'المكتوب في الملف', 'الفرقة', ''], skipped.map(e => [...line(e), suggest(e)])))) : '',
+            fold(`الفرق (${rows.length})`, false, el('div', { className: 'scroll' }, table(['الفرقة', 'العمال', 'المكتب', 'نوع العمل', 'المشرف', 'الجهاز', 'السيارة', 'ملاحظات', ''], importRows().map(x => {
+                const include = el('input', { type: 'checkbox', checked: !imported.skip.has(x.number), onchange: () => { if (include.checked) imported.skip.delete(x.number); else imported.skip.add(x.number); renderImport(); } });
+                include.setAttribute('aria-label', 'استيراد فرقة ' + x.number);
+                return ['فرقة ' + x.number, x.names.map(n => n.text).join('، '), x.area, x.work_type, x.supervisor, x.devices.join('، '), x.vehicle, x.notes.join('، '), el('td', {}, include)];
+            })))),
+            el('div', { className: 'buttons import-buttons' }, el('button', { type: 'button', className: 'green', id: 'import-apply', disabled: !rows.length, textContent: `استيراد الفرق (${rows.length})`, onclick: applyImport }),
+                el('button', { type: 'button', className: 'plain', textContent: 'ملف آخر', onclick: () => { imported = null; say('import-message', ''); renderImport(); } })));
+        box.querySelectorAll('details').forEach(d => { if (wasOpen.has(d.dataset.fold)) d.open = wasOpen.get(d.dataset.fold); });
+        $('import-dialog').scrollTop = top;
+    }
+
+    function applyImport() {
+        const plan = importPlan();
+        if (teams.some(t => !isEmpty(t)) && !confirm(`ستحل الفرق المستوردة محل الفرق المعروضة في ${dateText(day)}. هل تريد المتابعة؟`)) return;
+        importRun(async () => {
+            const fresh = kind => plan.entries.filter(e => e.kind === kind && e.pick === 'new');
+            for (const e of fresh('area')) await call('distribution_add_area', { p_name: e.text });
+            for (const key in ASSETS) {
+                const stopped = plan.entries.filter(e => e.kind === key && e.pick.startsWith('c:')).map(e => ASSETS[key]().find(x => x.code === e.pick.slice(2))).filter(x => !x.active);
+                const list = [...fresh(key).map(e => ({ name: e.text, type: '' })), ...stopped.map(x => ({ ...x, active: true }))];
+                if (list.length) await call('distribution_save_assets', { p_kind: ASSET_TEXT[key].kind, p_rows: list });
+            }
+            for (const e of plan.entries) if (e.kind === 'supervisor' && e.pick.startsWith('w:')) await call('distribution_appoint_supervisor', { p_worker_code: e.pick.slice(2) });
+            await refreshLists();
+
+            const usable = e => e && e.pick && e.pick !== 'skip', code = e => !usable(e) ? '' : e.pick === 'new' ? ASSETS[e.kind]().find(x => x.active && compact(x.name) === compact(e.text))?.code || '' : e.pick.slice(2);
+            const areaId = e => !usable(e) ? null : e.pick === 'new' ? areas.find(a => a.active && compact(a.name) === compact(e.text))?.id ?? null : Number(e.pick.slice(2));
+            const supervisorCode = e => !usable(e) ? '' : e.pick.startsWith('w:') ? supervisors.find(s => s.active && s.worker_code === e.pick.slice(2))?.code || '' : e.pick.slice(2);
+            const next = plan.rows.map(row => {
+                const lost = [], keep = (e, title) => { if (e && !usable(e)) lost.push(`${title}: ${e.text}`); };
+                row.entries.forEach(e => keep(e, 'عامل لم يُطابَق'));
+                keep(row.areaEntry, 'المكتب');
+                keep(row.supervisorEntry, 'المشرف');
+                keep(row.vehicleEntry, 'السيارة');
+                row.deviceEntries.forEach(e => keep(e, 'الجهاز'));
+                const codes = [...new Set(row.deviceEntries.map(code).filter(Boolean))];
+                codes.slice(2).forEach(c => lost.push('جهاز إضافي: ' + devices.find(d => d.code === c).name));
+                if (row.leader && !row.leaderEntry) lost.push('مسؤول الفريق: ' + row.leader);
+                if (row.work_type.length > 80) lost.push('نوع العمل: ' + row.work_type);
+                return { code: 'T' + String(row.number).padStart(2, '0'), area_id: areaId(row.areaEntry), work_type: row.work_type.slice(0, 80), supervisor_code: supervisorCode(row.supervisorEntry), vehicle_code: code(row.vehicleEntry),
+                    device_code: codes[0] || '', device2_code: codes[1] || '', leader_code: row.leaderEntry || '', notes: [...row.notes, ...lost].join('، ').slice(0, 1000), workers: row.entries.filter(usable).map(e => e.pick), lost: lost.length };
+            });
+            // مكتب المشرف في اليوم هو أكثر مكتب كُتب أمام فرقه، وتتبعه كل فرقه
+            const votes = {};
+            for (const t of next) if (t.supervisor_code && t.area_id) { const v = votes[t.supervisor_code] ??= {}; v[t.area_id] = (v[t.area_id] || 0) + 1; }
+            for (const s in votes) areaOf[s] = Number(Object.entries(votes[s]).sort((a, b) => b[1] - a[1])[0][0]);
+            let moved = 0;
+            for (const t of next) if (t.supervisor_code && areaOf[t.supervisor_code]) {
+                if (t.area_id && t.area_id !== areaOf[t.supervisor_code]) { moved++; t.notes = [t.notes, 'المكتب في الملف: ' + areaName(t.area_id)].filter(Boolean).join('، ').slice(0, 1000); }
+                t.area_id = areaOf[t.supervisor_code];
+            }
+            const lost = next.reduce((n, t) => n + t.lost, 0);
+            teams = next.map(({ lost: _, ...t }) => t);
+            filter = 'all';
+            clearPicks();
+            changed();
+            $('import-dialog').close();
+            imported = null;
+            say('message', `استُوردت الفرق (${teams.length})، والعمال (${teams.reduce((n, t) => n + t.workers.length, 0)}).` + (lost ? ` بيانات كُتبت في الملاحظات لأنها لم تُطابَق: ${lost}.` : '')
+                + (moved ? ` فرق نُقلت إلى مكتب مشرفها: ${moved}.` : '') + ' راجع التوزيع ثم احفظه أو اعتمده.', 'good');
+        });
+    }
+    const importRun = action => run('import-message', async () => {
+        try { await action(); } catch (e) { $('import-dialog').scrollTo(0, 0); throw e; }
+    });
+    $('import').onclick = () => { imported = null; say('import-message', ''); $('import-file').value = $('import-text').value = ''; $('import-day').textContent = 'اليوم: ' + dateText(day); renderImport(); $('import-dialog').showModal(); };
+    $('import-file').onchange = e => {
+        const file = e.target.files[0];
+        e.target.value = '';
+        if (file) importRun(async () => {
+            if (file.size > 15e6) throw new Error('حجم الملف أكبر من 15 ميغابايت. انسخ جدول اليوم وحده والصقه.');
+            const buffer = await file.arrayBuffer();
+            if (/\.(csv|txt|tsv)$/i.test(file.name)) {
+                let text = new TextDecoder().decode(buffer);
+                if (text.includes('\ufffd')) text = new TextDecoder('windows-1256').decode(buffer);
+                openSheets([{ name: file.name, rows: readText(text) }].filter(s => s.rows.length));
+            } else openSheets(await readWorkbook(buffer));
+        });
+    };
+    $('import-read').onclick = () => importRun(async () => openSheets([{ name: '', rows: readText($('import-text').value) }].filter(s => s.rows.length)));
+
     // ===== التقارير =====
     let reportRows = [];
-    const HEADS = ['التاريخ', 'الفرقة', 'المكتب', 'نوع العمل', 'المشرف', 'الجهاز', 'السيارة', 'الدور في الفرقة', 'عمل مع'];
+    const HEADS = ['التاريخ', 'الفرقة', 'المكتب', 'نوع العمل', 'المشرف', 'الجهاز', 'السيارة', 'الدور في الفرقة', 'ملاحظات الفرقة', 'عمل مع'];
     const rowTeam = r => r.team_name || teamName(r.team);
     function withMates(rows) {
         const groups = Map.groupBy ? Map.groupBy(rows, r => r.date + r.team) : rows.reduce((m, r) => m.set(r.date + r.team, [...m.get(r.date + r.team) || [], r]), new Map());
         return rows.map(r => ({ ...r, mates: groups.get(r.date + r.team).filter(x => x.code !== r.code).map(x => x.name).join('، ') }));
     }
-    const detail = r => [r.date, rowTeam(r) + (r.approved ? '' : ' (غير معتمد)'), r.area, r.work_type, r.supervisor, r.device, r.vehicle, r.leader ? 'مسؤول الفريق' : 'عضو', r.mates].map(x => String(x ?? ''));
+    const detail = r => [r.date, rowTeam(r) + (r.approved ? '' : ' (غير معتمد)'), r.area, r.work_type, r.supervisor, r.device, r.vehicle, r.leader ? 'مسؤول الفريق' : 'عضو', r.notes, r.mates].map(x => String(x ?? ''));
     function reportShown() {
         const words = plain($('report-search').value).split(' ').filter(Boolean);
         return reportRows.filter(r => words.every(x => plain(r.name + ' ' + r.code).includes(x)));

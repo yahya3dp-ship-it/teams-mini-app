@@ -1,15 +1,16 @@
 -- ============================================================
--- لوحة توزيع الفرق: الجهاز الإضافي وتاريخ المباشرة  |  distribution  |  الإصدار v2.1  |  2026-12-29
--- يُشغّل مرة واحدة بعد distribution_v2.0.sql، وقبل نشر لوحة التوزيع v3.3.
+-- لوحة توزيع الفرق: الجهاز الإضافي وتاريخ المباشرة والملاحظات  |  distribution  |  الإصدار v2.2  |  2026-12-29
+-- يُشغّل مرة واحدة بعد distribution_v2.0.sql، وقبل نشر لوحة التوزيع v3.4. ويحل محل distribution_v2.1.sql، سواء شُغّل قبله أم لا.
 --
 -- ما الذي يضيفه:
 --   * جهاز إضافي للفرقة (daily_teams.device2_code)، ويظهر في التقرير مع الجهاز الأول.
 --   * تاريخ المباشرة لكل عامل (workers.work_start_date)، ومنه تُميّز اللوحة العمال الجدد بالألوان.
 --     يُسجَّل من لوحة التوزيع، أو من الاستيراد الذكي في برنامج الوثائق حيث يظهر باسم «تاريخ المباشرة».
+--   * ملاحظات لكل فرقة في اليوم (daily_teams.notes)، ويملؤها الاستيراد من Excel.
 --
 -- لا يحذف هذا الملف شيئًا، ولا يغيّر بيانات العمال ولا التوزيعات المحفوظة. وتظل اللوحة المنشورة حاليًا تعمل بعده.
 -- * يمكن تشغيل الملف أكثر من مرة، وإن حدث خطأ أُلغيت كل التعديلات.
--- * لا تُعد تشغيل distribution_v2.0.sql بعده. وإن حدث ذلك فأعد تشغيل هذا الملف بعده.
+-- * لا تُعد تشغيل distribution_v2.0.sql أو distribution_v2.1.sql بعده. وإن حدث ذلك فأعد تشغيل هذا الملف.
 -- ============================================================
 
 begin;
@@ -24,6 +25,8 @@ end $$;
 -- 1) الأعمدة
 alter table public.daily_teams add column if not exists device2_code text references public.devices (code);
 comment on column public.daily_teams.device2_code is 'جهاز إضافي للفرقة التي فيها أربعة عمال أو أكثر';
+alter table public.daily_teams add column if not exists notes text check (char_length(notes) <= 1000);
+comment on column public.daily_teams.notes is 'ملاحظات الفرقة في اليوم';
 alter table public.workers add column if not exists work_start_date date;
 comment on column public.workers.work_start_date is 'تاريخ المباشرة';
 
@@ -36,7 +39,7 @@ language sql stable set search_path = '' as $$
     'teams', (select coalesce(jsonb_agg(jsonb_build_object('code', x.code, 'area_id', t.area_id, 'work_type', coalesce(t.work_type, ''),
           'supervisor_code', coalesce(case when t.team_code is null then a.supervisor_code else t.supervisor_code end, ''),
           'vehicle_code', coalesce(case when t.team_code is null then a.vehicle_code else t.vehicle_code end, ''),
-          'device_code', coalesce(t.device_code, ''), 'device2_code', coalesce(t.device2_code, ''), 'leader_code', coalesce(t.leader_code, ''), 'workers', coalesce(a.workers, '[]')) order by char_length(x.code), x.code), '[]')
+          'device_code', coalesce(t.device_code, ''), 'device2_code', coalesce(t.device2_code, ''), 'leader_code', coalesce(t.leader_code, ''), 'notes', coalesce(t.notes, ''), 'workers', coalesce(a.workers, '[]')) order by char_length(x.code), x.code), '[]')
         from (select t.team_code as code from public.daily_teams t where t.work_date = p_date
               union select a.team_code::text from public.daily_assignments a where a.work_date = p_date) x
         left join public.daily_teams t on t.work_date = p_date and t.team_code = x.code
@@ -122,6 +125,9 @@ begin
   if exists (select 1 from jsonb_array_elements(v_teams) t where nullif(t ->> 'device2_code', '') is not null and (nullif(t ->> 'device_code', '') is null or t ->> 'device_code' = t ->> 'device2_code')) then
     raise exception 'الجهاز الإضافي يكون مع جهاز آخر مختلف عنه في الفرقة نفسها. لم يُحفظ شيء.';
   end if;
+  if exists (select 1 from jsonb_array_elements(v_teams) t where char_length(t ->> 'notes') > 1000) then
+    raise exception 'ملاحظات الفرقة أطول من المسموح (1000 حرف). لم يُحفظ شيء.';
+  end if;
   if exists (select 1 from jsonb_array_elements(v_teams) t where char_length(t ->> 'work_type') > 80) then
     raise exception 'نوع العمل أطول من المسموح (80 حرفًا). لم يُحفظ شيء.';
   end if;
@@ -156,10 +162,10 @@ begin
 
   -- مكتب الفرقة هو مكتب مشرفها في اليوم، وإن لم يكن لها مشرف فالمكتب المختار لها
   delete from public.daily_teams t where t.work_date = p_date;
-  insert into public.daily_teams (work_date, team_code, area_id, work_type, supervisor_code, vehicle_code, device_code, device2_code, leader_code)
+  insert into public.daily_teams (work_date, team_code, area_id, work_type, supervisor_code, vehicle_code, device_code, device2_code, leader_code, notes)
   select p_date, t ->> 'code', coalesce(p_day -> 'supervisors' ->> (t ->> 'supervisor_code'), nullif(t ->> 'area_id', ''))::bigint,
          nullif(btrim(regexp_replace(t ->> 'work_type', '\s+', ' ', 'g')), ''),
-         nullif(t ->> 'supervisor_code', ''), nullif(t ->> 'vehicle_code', ''), nullif(t ->> 'device_code', ''), nullif(t ->> 'device2_code', ''), nullif(t ->> 'leader_code', '')
+         nullif(t ->> 'supervisor_code', ''), nullif(t ->> 'vehicle_code', ''), nullif(t ->> 'device_code', ''), nullif(t ->> 'device2_code', ''), nullif(t ->> 'leader_code', ''), nullif(btrim(t ->> 'notes'), '')
     from jsonb_array_elements(v_teams) t;
 
   insert into public.teams (code, name, active)
@@ -205,7 +211,7 @@ begin
   return (select coalesce(jsonb_agg(jsonb_build_object('date', a.work_date, 'code', a.worker_code, 'name', private.distribution_worker_name(w.name, w.name_en),
         'team', a.team_code, 'team_name', tn.name, 'area', ar.name, 'work_type', t.work_type,
         'supervisor', coalesce(nullif(private.distribution_worker_name(sw.name, sw.name_en), ''), s.name),
-        'vehicle', v.plate, 'device', nullif(concat_ws('، ', d.name, d2.name), ''), 'leader', coalesce(t.leader_code = a.worker_code, false), 'approved', dd.approved_at is not null)
+        'vehicle', v.plate, 'device', nullif(concat_ws('، ', d.name, d2.name), ''), 'notes', t.notes, 'leader', coalesce(t.leader_code = a.worker_code, false), 'approved', dd.approved_at is not null)
       order by a.work_date, char_length(a.team_code), a.team_code, a.worker_code), '[]')
     from public.daily_assignments a
     join public.workers w on w.code = a.worker_code
@@ -248,6 +254,8 @@ select * from (
   union all
   select 2, 'خانة الجهاز الإضافي', case when exists (select 1 from pg_attribute where attrelid = 'public.daily_teams'::regclass and attname = 'device2_code' and not attisdropped) then 'سليم' else 'راجع' end
   union all
-  select 3, 'عدد العمال المسجل لهم تاريخ مباشرة', count(work_start_date) || ' من ' || count(*) from public.workers
+  select 3, 'خانة الملاحظات', case when exists (select 1 from pg_attribute where attrelid = 'public.daily_teams'::regclass and attname = 'notes' and not attisdropped) then 'سليم' else 'راجع' end
+  union all
+  select 4, 'عدد العمال المسجل لهم تاريخ مباشرة', count(work_start_date) || ' من ' || count(*) from public.workers
 ) report
 order by 1;
