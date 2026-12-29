@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- لوحة توزيع الفرق | الإصدار v3.2 | 2026-12-28 -->
+<!-- لوحة توزيع الفرق | الإصدار v3.3 | 2026-12-29 -->
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
@@ -120,6 +120,16 @@
         .pick > span:first-child { min-width: 0; overflow-wrap: anywhere; }
         .pick small { font-size: .78rem; font-weight: 400; color: #475569; }
         .pick[aria-pressed=true], .pick[aria-pressed=true] small, .pick[aria-pressed=true] button { color: #fff; background: #214165; border-color: #214165; }
+        /* العامل الجديد: برتقالي يخف في الأيام الثلاثة الأولى ثم يثبت إلى نهاية الأسبوع، ولون آخر للأسبوع الثاني */
+        .new-1, .results .new-1 { background: #fb923c; border-color: #c2410c; }
+        .new-2, .results .new-2 { background: #fdba74; border-color: #ea580c; }
+        .new-3, .results .new-3 { background: #fed7aa; border-color: #f97316; }
+        .new-4, .results .new-4 { background: #ffedd5; border-color: #fdba74; }
+        .new-week2, .results .new-week2 { background: #dbeafe; border-color: #60a5fa; }
+        [class*=new-] small { color: #1e293b; }
+        :where([class*=new-]) button.icon { color: #1e293b; }
+        #legend { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: 0 0 .75rem; font-size: .85rem; font-weight: 600; }
+        #legend span { padding: .1rem .6rem; border: 1px solid; border-radius: 1rem; }
         .pick.lead { border: 2px solid #3f7254; }
         .pick button.icon { min-width: 28px; min-height: 28px; margin-inline: auto -.35rem; font-size: 1.1rem; }
         .picks { display: flex; flex-wrap: wrap; gap: .3rem; }
@@ -134,6 +144,8 @@
         .bench td.asset input { min-width: 88px; font-size: .85rem; }
         @media (max-width: 1420px) { .bench td select, .bench td input { min-width: 92px; } .bench td, .bench th { padding-inline: .25rem; } }
         .bench td:first-child { white-space: nowrap; }
+        td.names input { margin-top: .3rem; min-height: 38px; font-size: .85rem; }
+        td.asset .pick + .pick, td.asset input:not(:first-child) { margin-top: .3rem; }
         .put { display: none; }
         .picking .put { display: block; }
         .picking .put + .tag { display: none; }
@@ -206,6 +218,7 @@
                     <div class="tabs" id="view"></div>
                     <form class="add" id="add-form"><input type="number" id="add-count" min="1" max="50" value="1" aria-label="عدد الفرق المضافة"><button class="plain">إضافة فرق</button></form>
                 </div>
+                <p id="legend" hidden></p>
                 <div class="bench" id="bench">
                     <aside class="pool" id="pool-workers" aria-label="العمال المتبقون">
                         <h3>العمال <span id="left-workers"></span></h3>
@@ -220,7 +233,7 @@
                         <div class="list" id="list-assets"></div>
                     </aside>
                 </div>
-                <datalist id="work-types"></datalist><datalist id="names-vehicle_code"></datalist><datalist id="names-device_code"></datalist>
+                <datalist id="work-types"></datalist><datalist id="names-vehicle_code"></datalist><datalist id="names-device_code"></datalist><datalist id="names-workers"></datalist>
             </section>
         </div>
         <section id="page-report" class="card panel" hidden>
@@ -239,12 +252,16 @@
             <div class="buttons" id="save-buttons"></div>
         </section>
     </div>
-    <footer>v3.2</footer>
+    <footer>v3.3</footer>
 </main>
 
 <dialog id="free-dialog" aria-labelledby="free-title"><header><h2 id="free-title">العمال المتاحون</h2><button type="button" data-close>إغلاق</button></header><div id="free-list"></div></dialog>
 <dialog id="manage-dialog" aria-labelledby="manage-title"><header><h2 id="manage-title">السيارات والأجهزة</h2><button type="button" data-close>إغلاق</button></header>
     <div><p id="manage-message" class="notice" role="status" hidden></p><div id="manage-body"></div></div></dialog>
+<dialog id="start-dialog" aria-labelledby="start-title"><header><h2 id="start-title">تاريخ المباشرة</h2><button type="button" data-close>إغلاق</button></header>
+    <form id="start-form" style="padding: 1rem;"><p class="notice" id="start-message" role="status" hidden></p><p id="start-names"></p>
+        <div class="field"><label for="start-date">تاريخ المباشرة</label><input type="date" id="start-date"></div>
+        <p class="hint">يظهر العامل بلون مميز في اللوحة مدة أسبوعين من هذا التاريخ. واترك الخانة فارغة لحذف التاريخ.</p><button>حفظ</button></form></dialog>
 <dialog id="worker-dialog" class="wide-dialog" aria-labelledby="worker-title"><header><h2 id="worker-title"></h2><button type="button" data-close>إغلاق</button></header><div id="worker-days" class="scroll"></div></dialog>
 
 <script src="supabase-config.js"></script>
@@ -307,7 +324,7 @@
             showLogin('انتهت الجلسة. سجّل الدخول من جديد' + (dirty ? '، وستجد تعديلاتك غير المحفوظة كما هي.' : '.'));
             throw new Error('انتهت الجلسة. سجّل الدخول من جديد.');
         }
-        if (problem.code === 'PGRST202') throw new Error('لم يُشغَّل ملف قاعدة البيانات الخاص بهذه اللوحة بعد (distribution_v2.0.sql).');
+        if (problem.code === 'PGRST202') throw new Error('لم يُشغَّل ملف قاعدة البيانات الخاص بهذه اللوحة بعد (distribution_v2.1.sql).');
         throw new Error(/[\u0600-\u06ff]/.test(problem.message || '') ? problem.message : `حدثت مشكلة في النظام (${res.status}).`);
     }
 
@@ -334,7 +351,7 @@
     const teamName = code => teamNames[code] || 'فرقة ' + Number(code.slice(1));
     const areaName = id => areas.find(a => a.id === id)?.name || 'بلا مكتب';
     const nextTeam = area_id => ({ code: 'T' + String(Math.max(0, ...teams.map(number)) + 1).padStart(2, '0'),
-        area_id, work_type: '', supervisor_code: '', vehicle_code: '', device_code: '', leader_code: '', workers: [] });
+        area_id, work_type: '', supervisor_code: '', vehicle_code: '', device_code: '', device2_code: '', leader_code: '', workers: [] });
     const isEmpty = t => !t.workers.length;
     const teamOf = code => teams.find(t => t.workers.includes(code));
     const shownTeams = () => teams.filter(t => filter === 'all' || t.area_id === filter);
@@ -372,13 +389,32 @@
         render();
     }
     function touch() { dirty = true; say('message', ''); }
-    function changed() { touch(); render(); }
+    function changed() {
+        // الجهاز الإضافي يحل محل الأول إذا أُزيل، ولا يتكرر الجهاز في الفرقة نفسها
+        for (const t of teams) {
+            if (!t.device_code) { t.device_code = t.device2_code; t.device2_code = ''; }
+            if (t.device2_code === t.device_code) t.device2_code = '';
+        }
+        touch();
+        render();
+    }
     const discard = () => !dirty || confirm('لديك تعديلات لم تُحفظ في هذا اليوم. هل تريد تركها؟');
     addEventListener('beforeunload', e => { if (dirty) e.preventDefault(); });
 
     // ===== الرسم =====
+    // يوم العامل منذ مباشرته، محسوبًا إلى اليوم المعروض: 1 = أول يوم
+    const workDay = w => w?.start ? Math.round((Date.parse(day) - Date.parse(w.start)) / 864e5) + 1 : null;
+    const newClass = n => n >= 1 && n <= 14 ? 'new-' + (n <= 4 ? n : n <= 7 ? 4 : 'week2') : '';
+    const newText = n => newClass(n) ? 'يوم ' + n : n !== null && n < 1 ? 'لم يباشر بعد' : '';
+    function markNew(node, w) { const name = newClass(workDay(w)); if (name) node.classList.add(name); return node; }
+    function renderLegend() {
+        const days = [...workers.values()].filter(w => w.active).map(workDay);
+        const kinds = [['new-1', 'أول يوم'], ['new-2', 'ثاني يوم'], ['new-3', 'ثالث يوم'], ['new-4', 'بقية الأسبوع الأول'], ['new-week2', 'الأسبوع الثاني']];
+        $('legend').hidden = !days.some(newClass);
+        $('legend').replaceChildren('العمال الجدد:', ...kinds.map(([name, text]) => el('span', { className: name, textContent: `${text} (${days.filter(n => newClass(n) === name).length})` })));
+    }
     const workerLine = (w, code) => el('span', {}, w ? w.name : 'عامل غير موجود', el('small', {}, el('span', { className: 'code', textContent: code }),
-        w?.job ? ' · ' + w.job : null, w?.driver ? ' · ' + (w.license ? 'سائق برخصة' : 'يعرف القيادة') : null, w && !w.active ? ' · موقوف' : null));
+        w?.job ? ' · ' + w.job : null, w?.driver ? ' · ' + (w.license ? 'سائق برخصة' : 'يعرف القيادة') : null, w && !w.active ? ' · موقوف' : null, newText(workDay(w)) ? ' · ' + newText(workDay(w)) : null));
     function toggles(id, items, current, pick) {
         $(id).replaceChildren(...items.map(([value, text]) => {
             const b = el('button', { type: 'button', textContent: text, onclick: () => pick(value) });
@@ -421,6 +457,7 @@
         $('copy').title = previous ? 'توزيع ' + dateText(previous) : 'لا يوجد توزيع محفوظ قبل هذا اليوم';
         $('work-types').replaceChildren(...[...new Set([...workTypes, ...teams.map(t => t.work_type)])].filter(Boolean).map(value => el('option', { value })));
         renderStats();
+        renderLegend();
         renderSupervisors();
         areaTabs('filter');
         toggles('view', [['cards', 'بطاقات'], ['table', 'جدول']], view, v => {
@@ -442,7 +479,7 @@
     function renderStats() {
         $('stats').hidden = !approvedAt || dirty;
         if ($('stats').hidden) return;
-        const used = (list, key) => new Set(list.map(t => t[key]).filter(Boolean)).size;
+        const used = (list, key) => new Set(list.flatMap(t => slotsOf(key).map(slot => t[slot])).filter(Boolean)).size;
         const row = (name, list) => [name, list.length, list.reduce((n, t) => n + t.workers.length, 0), used(list, 'supervisor_code'), used(list, 'device_code'), used(list, 'vehicle_code')].map(String);
         const ids = [...new Set([...areas.filter(a => a.active).map(a => a.id), ...teams.map(t => t.area_id)])];
         $('stats').replaceChildren(el('h2', { textContent: 'إحصائيات التوزيع المعتمد' }), el('p', { className: 'hint', textContent: dateText(day) }),
@@ -557,8 +594,18 @@
                 ...team.workers.map(code => new Option(workers.get(code)?.name || code, code)));
             select.value = team.leader_code;
             return select;
-        }]
+        }],
+        ['device2_code', 'جهاز إضافي', team => assetSelect(team, 'device2_code', devices, 'اختر الجهاز')]
     ];
+    // الجهاز الإضافي متاح للفرقة التي فيها أربعة عمال أو أكثر
+    const EXTRA_DEVICE_FROM = 4;
+    const extraDevice = team => team.workers.length >= EXTRA_DEVICE_FROM;
+    const slotsOf = key => key === 'device_code' ? ['device_code', 'device2_code'] : [key];
+    const slotWith = (team, key, code) => slotsOf(key).find(slot => team[slot] === code);
+    const openSlot = (team, key) => !team[key] ? key : key === 'device_code' && extraDevice(team) && !team.device2_code ? 'device2_code' : null;
+    // الخانة التي يدخلها الجديد: الفارغة، وإلا حلّ محل آخر ما أُسند
+    const slotFor = (team, key) => openSlot(team, key) || (key === 'device_code' && team.device2_code ? 'device2_code' : key);
+    const extraWarning = team => team.device2_code && !extraDevice(team) ? el('p', { className: 'warn', textContent: `الجهاز الإضافي للفرقة التي فيها ${EXTRA_DEVICE_FROM} عمال أو أكثر.` }) : null;
     function assetSelect(team, key, list, empty) {
         const select = el('select', { onchange: () => { team[key] = select.value; } }, new Option(empty, ''),
             ...list.filter(x => x.active || x.code === team[key]).map(x => new Option(x.name + (x.type ? ` (${x.type})` : '') + (x.active ? '' : ' (موقوف)'), x.code)));
@@ -577,7 +624,7 @@
     }
     function sharedWarnings(team) {
         return [['vehicle_code', 'السيارة'], ['device_code', 'الجهاز']].map(([key, title]) => {
-            const others = team[key] ? teams.filter(t => t !== team && t[key] === team[key]).map(t => teamName(t.code)) : [];
+            const others = [...new Set(slotsOf(key).filter(slot => team[slot]).flatMap(slot => usedBy(key, team[slot])).filter(t => t !== team).map(t => teamName(t.code)))];
             return others.length ? el('p', { className: 'warn', textContent: `${title}: الاختيار نفسه في ${others.join('، ')}` }) : null;
         });
     }
@@ -592,10 +639,10 @@
         return remove;
     }
     function teamCard(team) {
-        const name = teamName(team.code), [area, supervisor, type, device, vehicle, leader] = FIELDS.map(f => control(team, f, true));
+        const name = teamName(team.code), [area, supervisor, type, device, vehicle, leader, device2] = FIELDS.map(f => control(team, f, true));
         return el('article', { className: 'card team', id: 'team-' + team.code },
             el('header', {}, el('h2', { textContent: name }), el('span', { className: 'tag', textContent: workersText(team.workers.length) }), removeButton(team)),
-            el('div', { className: 'body' }, el('div', { className: 'pair' }, area, supervisor, type, device, vehicle, leader), ...sharedWarnings(team),
+            el('div', { className: 'body' }, el('div', { className: 'pair' }, area, supervisor, type, device, vehicle, leader, extraDevice(team) && team.device_code || team.device2_code ? device2 : null), extraWarning(team), ...sharedWarnings(team),
                 ...team.workers.map(code => {
                     const w = workers.get(code);
                     const out = el('button', { type: 'button', className: 'icon', textContent: '×', title: 'إزالة من الفرقة', onclick: () => {
@@ -603,7 +650,7 @@
                         changed();
                     } });
                     out.setAttribute('aria-label', `إزالة ${w ? w.name : code} من ${name}`);
-                    return el('div', { className: 'worker' }, workerLine(w, code), code === team.leader_code ? el('span', { className: 'tag', textContent: 'مسؤول الفريق' }) : null, out);
+                    return markNew(el('div', { className: 'worker' }, workerLine(w, code), code === team.leader_code ? el('span', { className: 'tag', textContent: 'مسؤول الفريق' }) : null, out), w);
                 }),
                 isEmpty(team) ? el('p', { className: 'empty', textContent: 'لا عمال في هذه الفرقة بعد.' }) : null,
                 searchBox(team)));
@@ -613,15 +660,16 @@
             const [area, supervisor, type] = FIELDS.map(f => control(team, f, false)), [vehicleShared, deviceShared] = sharedWarnings(team);
             const put = el('button', { type: 'button', className: 'small green put', textContent: 'وضع هنا', onclick: () => { place(picked, team); clearPicks(); } });
             put.setAttribute('aria-label', 'وضع المحدد في ' + teamName(team.code));
-            const asset = (key, warning) => el('td', { className: 'asset' }, team[key] ? assetPick(key, team[key], team) : assetInput(key, team), warning);
+            const asset = (key, ...warnings) => el('td', { className: 'asset' }, ...slotsOf(key).filter(slot => team[slot]).map(slot => assetPick(key, team[slot], team)),
+                openSlot(team, key) ? assetInput(key, team) : null, ...warnings);
             return [el('td', {}, el('button', { type: 'button', className: 'link', textContent: teamName(team.code), title: 'فتح بطاقة الفرقة', onclick: () => {
                 view = 'cards';
                 clearPicks();
                 render();
                 $('team-' + team.code).scrollIntoView({ block: 'center' });
             } }), put, el('span', { className: 'tag', textContent: workersText(team.workers.length) })),
-            el('td', { className: 'names' }, isEmpty(team) ? el('span', { className: 'none', textContent: 'اسحب العمال إلى هنا' }) : el('div', { className: 'picks' }, ...team.workers.map(code => workerPick(code, team)))),
-            area, type, supervisor, asset('device_code', deviceShared), asset('vehicle_code', vehicleShared), removeButton(team)];
+            el('td', { className: 'names' }, el('div', { className: 'picks' }, ...team.workers.map(code => workerPick(code, team))), workerInput(team)),
+            area, type, supervisor, asset('device_code', extraWarning(team), deviceShared), asset('vehicle_code', vehicleShared), removeButton(team)];
         }));
         [...node.tBodies[0].rows].forEach((row, i) => { row.dataset.team = list[i].code; });
         return node;
@@ -681,7 +729,7 @@
         else picked[item.key] = isPicked(item) ? null : { code: item.code, from: item.from };
         showPicks();
     }
-    const placedIn = (key, p) => p[key]?.from ? teams.find(t => t.code === p[key].from && t[key] === p[key].code) : null;
+    const placedIn = (key, p) => p[key]?.from ? teams.find(t => t.code === p[key].from && slotWith(t, key, p[key].code)) : null;
     const isPlaced = p => [...p.workers].some(teamOf) || Object.keys(ASSETS).some(key => placedIn(key, p));
 
     // يُحدَّث التحديد دون إعادة الرسم، حتى لا يضيع موضع القائمة ولا ينقطع السحب
@@ -691,7 +739,7 @@
         $('bench').classList.toggle('picking', on);
         bar.classList.toggle('on', on);
         if (!on) {
-            bar.replaceChildren('اسحب من القائمتين إلى سطر الفرقة، أو انقر لتحديد عدة عمال ثم اضغط «وضع هنا». ويمكنك كتابة السيارة والجهاز في خانتيهما.');
+            bar.replaceChildren('اسحب من القائمتين إلى سطر الفرقة، أو انقر لتحديد عدة عمال ثم اضغط «وضع هنا». ويمكنك كتابة العامل والسيارة والجهاز في سطر الفرقة.');
             return;
         }
         const w = codes.length === 1 && workers.get(codes[0]), team = w && teamOf(w.code);
@@ -704,6 +752,7 @@
                 clearPicks();
                 changed();
             }) : null,
+            codes.length ? button('تاريخ المباشرة', () => askStart(codes)) : null,
             isPlaced(picked) ? button('إعادة إلى القائمة', () => { putBack(picked); clearPicks(); }) : null,
             button('إلغاء التحديد', clearPicks)));
     }
@@ -715,10 +764,10 @@
             team.workers.push(code);
             moved = true;
         }
-        for (const key in ASSETS) if (items[key] && team[key] !== items[key].code) {
+        for (const key in ASSETS) if (items[key] && !slotWith(team, key, items[key].code)) {
             const source = placedIn(key, items);
-            if (source) source[key] = '';
-            team[key] = items[key].code;
+            if (source) source[slotWith(source, key, items[key].code)] = '';
+            team[slotFor(team, key)] = items[key].code;
             moved = true;
         }
         if (moved) { nextStage(); changed(); }
@@ -726,7 +775,7 @@
     function putBack(items) {
         if (!isPlaced(items)) return;
         for (const code of items.workers) for (const t of teams) takeOut(t, code);
-        for (const key in ASSETS) { const source = placedIn(key, items); if (source) source[key] = ''; }
+        for (const key in ASSETS) { const source = placedIn(key, items); if (source) source[slotWith(source, key, items[key].code)] = ''; }
         changed();
     }
 
@@ -751,14 +800,19 @@
         const node = pickNode({ key: 'workers', code, from: team?.code || '' }, w ? [w.name, code, w.job].filter(Boolean).join(' · ') : code, team,
             el('span', { textContent: shortNames.get(code) || code }), lead ? el('small', { textContent: 'المسؤول' }) : !team ? el('small', { textContent: [w.job, w.driver ? 'سائق' : ''].filter(Boolean).join('، ') }) : null);
         node.classList.toggle('lead', lead);
-        return node;
+        const isNew = newText(workDay(w));
+        if (isNew) {
+            node.title += ` · تاريخ المباشرة: ${w.start}`;
+            node.firstChild.after(el('small', { textContent: isNew }));
+        }
+        return markNew(node, w);
     }
     function assetPick(key, code, team) {
         const x = ASSETS[key]().find(a => a.code === code);
         return pickNode({ key, code, from: team?.code || '' }, x ? [x.name, x.type].filter(Boolean).join(' · ') : code, team, el('span', { textContent: x?.name || code }), x?.type && !team ? el('small', { textContent: x.type }) : null);
     }
     // ===== السيارات والأجهزة: البحث، والكتابة في خانة الفرقة، والإضافة السريعة =====
-    const usedBy = (key, code) => teams.filter(t => t[key] === code);
+    const usedBy = (key, code) => teams.filter(t => slotWith(t, key, code));
     const freeAssets = key => ASSETS[key]().filter(x => x.active && !usedBy(key, x.code).length);
     const compact = name => plain(name).replace(/ /g, '');
     function findAssets(list, typed) {
@@ -779,7 +833,7 @@
             await call('distribution_save_assets', { p_kind: ASSET_TEXT[key].kind, p_rows: [row] });
             await refreshLists();
             const added = ASSETS[key]().find(x => x.active && compact(x.name) === compact(row.name));
-            if (team && added) { team[key] = added.code; nextStage(); touch(); }
+            if (team && added) { team[slotFor(team, key)] = added.code; nextStage(); touch(); }
             $('asset-search').value = '';
             render();
             say('message', `أُضيف إلى ${ASSET_TEXT[key].list}: ${row.name}.`, 'good');
@@ -787,7 +841,7 @@
     }
     function assetInput(key, team) {
         const text = ASSET_TEXT[key];
-        const input = el('input', { id: key + '-' + team.code, placeholder: text.cell, autocomplete: 'off' });
+        const input = el('input', { id: key + '-' + team.code, placeholder: team[key] ? 'جهاز إضافي' : text.cell, autocomplete: 'off' });
         let done = false;
         const commit = byKey => {
             const typed = input.value.trim();
@@ -801,13 +855,14 @@
                 if (!confirm(`«${assetLine(typed).name}» ليس ضمن قائمة ${text.list}. هل تريد الإضافة إلى القائمة والتعيين في ${teamName(team.code)}؟`)) return cancel();
                 return addAsset(key, typed, team);
             }
+            if (slotWith(team, key, found[0].code)) { say('message', `«${found[0].name}» مع هذه الفرقة بالفعل.`); return cancel(); }
             const others = usedBy(key, found[0].code).map(t => teamName(t.code)).join('، ');
             if (others && !confirm(`«${found[0].name}» مع ${others} في هذا اليوم. هل تريد المشاركة مع ${teamName(team.code)} أيضًا؟`)) return cancel();
-            team[key] = found[0].code;
+            team[slotFor(team, key)] = found[0].code;
             nextStage();
             changed();
             // للإدخال المتتابع: الانتقال إلى الخانة الفارغة التالية في العمود نفسه
-            if (byKey) shownTeams().slice(shownTeams().indexOf(team) + 1).map(t => $(key + '-' + t.code)).find(x => x instanceof HTMLInputElement)?.focus();
+            if (byKey) shownTeams().slice(shownTeams().indexOf(team) + 1).filter(t => !t[key]).map(t => $(key + '-' + t.code))[0]?.focus();
         };
         input.setAttribute('list', 'names-' + key);
         input.setAttribute('aria-label', `${text.one}، ${teamName(team.code)}`);
@@ -847,6 +902,68 @@
         e.target.value = '';
         renderPools();
     };
+    // كتابة اسم العامل في سطر الفرقة، بالاسم أو جزء منه أو الرقم الوظيفي
+    const bare = s => plain(s.replace(/[\u2066\u2069]/g, ''));
+    function findWorkers(typed) {
+        const text = bare(typed), words = text.split(' ').filter(Boolean), all = [...workers.values()].filter(w => w.active), free = new Set(freeWorkers());
+        const partial = all.filter(w => { const line = bare(`${w.name} ${w.name_en} ${w.code}`); return words.every(x => line.includes(x)); });
+        return [all.filter(w => bare(w.code) === text), all.filter(w => bare(shortNames.get(w.code)) === text), partial.filter(w => free.has(w)), partial].find(list => list.length) || [];
+    }
+    function workerInput(team) {
+        const input = el('input', { id: 'name-' + team.code, placeholder: 'اكتب اسم العامل', autocomplete: 'off' });
+        let done = false;
+        const commit = byKey => {
+            const typed = input.value.trim();
+            if (done || !typed) return;
+            const found = findWorkers(typed), w = found[0];
+            const refuse = text => { say('message', text); if (byKey) input.select(); };
+            if (!w) return refuse(`لا يوجد عامل باسم «${typed}».`);
+            if (found.length > 1) return refuse(`عدد العمال المطابقين لما كتبته: ${found.length} (${found.slice(0, 5).map(x => shortNames.get(x.code)).join('، ')}${found.length > 5 ? '، …' : ''}). أكمل الاسم أو اختر من القائمة.`);
+            const other = teamOf(w.code), name = shortNames.get(w.code);
+            if (other === team) return refuse(`«${name}» في هذه الفرقة بالفعل.`);
+            if (supervisors.some(s => s.active && s.worker_code === w.code)) return refuse(`«${name}» من المشرفين، فلا يُضاف إلى عمال الفرقة.`);
+            done = true;
+            if (other && !confirm(`«${name}» في ${teamName(other.code)}. هل تريد النقل إلى ${teamName(team.code)}؟`)) { done = false; input.value = ''; return; }
+            assign(w.code, team);
+            // يبقى المؤشر في الفرقة نفسها لكتابة العامل التالي
+            if (byKey) $(input.id)?.focus();
+        };
+        input.setAttribute('list', 'names-workers');
+        input.setAttribute('aria-label', 'إضافة عامل بالاسم، ' + teamName(team.code));
+        input.oninput = e => { if (!e.inputType || e.inputType === 'insertReplacementText') commit(true); };
+        input.onkeydown = e => {
+            if (e.key === 'Escape') input.value = '';
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            // Enter في خانة فارغة ينتقل إلى الفرقة التالية
+            if (input.value.trim()) commit(true); else $('name-' + shownTeams()[shownTeams().indexOf(team) + 1]?.code)?.focus();
+        };
+        input.onchange = () => commit(false);
+        return input;
+    }
+
+    // ===== تاريخ المباشرة =====
+    let startCodes = [];
+    function askStart(codes) {
+        startCodes = codes;
+        const dates = new Set(codes.map(c => workers.get(c)?.start || ''));
+        say('start-message', '');
+        $('start-names').textContent = codes.map(c => shortNames.get(c) || c).join('، ');
+        $('start-date').value = dates.size === 1 && [...dates][0] || day;
+        $('start-dialog').showModal();
+    }
+    $('start-form').onsubmit = e => {
+        e.preventDefault();
+        run('start-message', async () => {
+            const date = $('start-date').value || null;
+            await call('distribution_set_start', { p_codes: startCodes, p_date: date });
+            await refreshLists();
+            $('start-dialog').close();
+            clearPicks();
+            render();
+            say('message', date ? `سُجّل تاريخ المباشرة ${dateText(date)}: ${workersText(startCodes.length)}.` : `حُذف تاريخ المباشرة: ${workersText(startCodes.length)}.`, 'good');
+        });
+    };
     function fillPool(key, left, total, nodes, empty) {
         const list = $('list-' + key), top = list.scrollTop;
         $('left-' + key).textContent = `${left} من ${total}`;
@@ -855,12 +972,15 @@
     }
     function foundInPool() {
         const words = plain($('pool-search').value).split(' ').filter(Boolean);
-        return freeWorkers().filter(w => { const text = plain(`${w.name} ${w.name_en} ${w.code} ${w.job} ${w.driver ? 'سائق' : ''}`); return words.every(x => text.includes(x)); });
+        return freeWorkers().filter(w => { const text = plain(`${w.name} ${w.name_en} ${w.code} ${w.job} ${w.driver ? 'سائق' : ''} ${newClass(workDay(w)) ? 'جديد' : ''}`); return words.every(x => text.includes(x)); });
     }
     function renderPools() {
         const free = freeWorkers(), found = foundInPool();
         fillPool('workers', free.length, free.length + teams.reduce((n, t) => n + t.workers.length, 0), found.map(w => workerPick(w.code)), free.length ? 'لا توجد نتائج.' : 'وُزّع جميع العمال.');
         renderAssets();
+        const unplaced = new Set(free);
+        $('names-workers').replaceChildren(...[...free, ...teams.flatMap(t => t.workers).map(c => workers.get(c)).filter(w => w?.active)].map(w => el('option', { value: shortNames.get(w.code),
+            label: [w.name, `\u2066${w.code}\u2069`, w.job, unplaced.has(w) ? '' : teamName(teamOf(w.code).code)].filter(Boolean).join('، ') })));
         showPicks();
     }
     $('pool-search').oninput = renderPools;
@@ -944,7 +1064,7 @@
             const found = candidates(words.length > 0).filter(w => { const text = plain(`${w.name} ${w.name_en} ${w.code} ${w.job}`); return words.every(x => text.includes(x)); });
             const shown = found.slice(0, 40).map(w => {
                 const text = action(w);
-                return el('div', { className: 'worker' }, workerLine(w, w.code), el('button', { type: 'button', className: 'small ' + (text.startsWith('نقل') ? 'plain' : 'green'), textContent: text, onclick: () => pick(w) }));
+                return markNew(el('div', { className: 'worker' }, workerLine(w, w.code), el('button', { type: 'button', className: 'small ' + (text.startsWith('نقل') ? 'plain' : 'green'), textContent: text, onclick: () => pick(w) })), w);
             });
             results.replaceChildren(...shown.length ? shown : [el('p', { className: 'empty', textContent: words.length ? 'لا توجد نتائج.' : 'لا يوجد عمال متاحون.' })],
                 found.length > 40 ? el('p', { className: 'empty', textContent: `اكتب الاسم لتضييق النتائج (${found.length}).` }) : '');
@@ -979,7 +1099,7 @@
                 new Option('إضافة إلى', ''), ...targets.map(t => new Option(teamName(t.code), t.code)));
             target.style.width = '140px';
             target.setAttribute('aria-label', 'إضافة ' + w.name + ' إلى فرقة');
-            return el('div', { className: 'worker' }, workerLine(w, w.code), target);
+            return markNew(el('div', { className: 'worker' }, workerLine(w, w.code), target), w);
         }) : [el('p', { className: 'empty', textContent: 'وُزّع جميع العمال.' })]);
     }
 
@@ -1005,7 +1125,7 @@
             areaOf = copied.length ? Object.fromEntries(copied) : defaultAreas(data);
             const keep = (set, code) => set.has(code) ? code : '';
             teams = data.day.teams.map(t => ({ ...t, area_id: a.has(t.area_id) ? t.area_id : null, supervisor_code: areaOf[t.supervisor_code] ? t.supervisor_code : '',
-                vehicle_code: keep(v, t.vehicle_code), device_code: keep(d, t.device_code), leader_code: keep(w, t.leader_code), workers: t.workers.filter(c => w.has(c)) }));
+                vehicle_code: keep(v, t.vehicle_code), device_code: keep(d, t.device_code), device2_code: keep(d, t.device2_code), leader_code: keep(w, t.leader_code), workers: t.workers.filter(c => w.has(c)) }));
             for (const t of teams) if (t.supervisor_code) t.area_id = areaOf[t.supervisor_code];
             clearPicks();
             changed();
