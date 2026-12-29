@@ -130,6 +130,17 @@
         :where([class*=new-]) button.icon { color: #1e293b; }
         #legend { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: 0 0 .75rem; font-size: .85rem; font-weight: 600; }
         #legend span { padding: .1rem .6rem; border: 1px solid; border-radius: 1rem; }
+        /* فرقة تغيّرت عن الخطة المسائية */
+        tr.moved > td:first-child { background: #fef9c3; box-shadow: inset -5px 0 #ca8a04; }
+        .team.moved { border-color: #ca8a04; }
+        .team.moved > header { background: #fef9c3; }
+        .tag.moved { color: #713f12; background: #fde68a; }
+        #changes { border-color: #ca8a04; }
+        #changes ul { margin: 0; padding: 0; list-style: none; }
+        .reason { margin-bottom: 1rem; padding: .75rem; border: 1px solid #e2e8f0; border-radius: .75rem; }
+        .reason p { margin: .2rem 0 .5rem; font-size: .92rem; }
+        .reason .tabs button { min-height: 40px; }
+        .reason input { margin-top: .5rem; }
         .pick.lead { border: 2px solid #3f7254; }
         .pick button.icon { min-width: 28px; min-height: 28px; margin-inline: auto -.35rem; font-size: 1.1rem; }
         .picks { display: flex; flex-wrap: wrap; gap: .3rem; }
@@ -183,6 +194,7 @@
 <header><div>
     <h1>توزيع فرق العمل اليومي</h1>
     <div class="buttons" id="actions" hidden>
+        <button type="button" id="telegram" hidden>تنبيه تيليجرام</button>
         <button type="button" id="manage">السيارات والأجهزة</button>
         <button type="button" id="logout">تسجيل الخروج</button>
     </div>
@@ -204,6 +216,7 @@
         </section>
 
         <div id="page-teams">
+            <section id="changes" class="card panel" hidden></section>
             <section id="stats" class="card panel" hidden></section>
             <details class="card panel" id="step-supervisors" open>
                 <summary>أولًا: توزيع المشرفين على المكاتب</summary>
@@ -251,6 +264,7 @@
                 <div class="buttons"><button type="button" id="show-report">عرض</button><button type="button" class="plain" id="export" disabled>تنزيل لبرنامج Excel</button></div>
             </div>
             <div id="report" class="scroll"></div>
+            <div id="change-report" class="scroll"></div>
         </section>
         <section id="savebar" class="card">
             <p id="message" class="notice" role="status" hidden></p>
@@ -258,7 +272,7 @@
             <div class="buttons" id="save-buttons"></div>
         </section>
     </div>
-    <footer>v3.4</footer>
+    <footer>v3.5</footer>
 </main>
 
 <dialog id="free-dialog" aria-labelledby="free-title"><header><h2 id="free-title">العمال المتاحون</h2><button type="button" data-close>إغلاق</button></header><div id="free-list"></div></dialog>
@@ -276,6 +290,12 @@
     <form id="start-form" style="padding: 1rem;"><p class="notice" id="start-message" role="status" hidden></p><p id="start-names"></p>
         <div class="field"><label for="start-date">تاريخ المباشرة</label><input type="date" id="start-date"></div>
         <p class="hint">يظهر العامل بلون مميز في اللوحة مدة أسبوعين من هذا التاريخ. واترك الخانة فارغة لحذف التاريخ.</p><button>حفظ</button></form></dialog>
+<dialog id="reason-dialog" aria-labelledby="reason-title"><header><h2 id="reason-title">سبب التعديل</h2><button type="button" data-close>إغلاق</button></header>
+    <div><p id="reason-message" class="notice" role="status" hidden></p><p class="hint">اعتُمدت خطة هذا اليوم، فيُحفظ سبب لكل فرقة تغيّرت. السبب المقترح محدد مسبقًا، فغيّره إن لم يكن صحيحًا.</p>
+        <div id="reason-list"></div><button type="button" class="green wide" id="reason-save"></button></div></dialog>
+<dialog id="telegram-dialog" aria-labelledby="telegram-title"><header><h2 id="telegram-title">تنبيه تيليجرام</h2><button type="button" data-close>إغلاق</button></header>
+    <div><p id="telegram-message" class="notice" role="status" hidden></p><p>يسألك البوت كل يوم عمل الساعة 8 صباحًا بتوقيت الرياض: هل الخطة كما هي أم حصل تعديل؟ والتأكيد من الرسالة يعتمد التوزيع نهائيًا. وإن لم تجب بقي التوزيع بلا اعتماد نهائي.</p>
+        <div id="telegram-body"></div></div></dialog>
 <dialog id="worker-dialog" class="wide-dialog" aria-labelledby="worker-title"><header><h2 id="worker-title"></h2><button type="button" data-close>إغلاق</button></header><div id="worker-days" class="scroll"></div></dialog>
 
 <script src="supabase-config.js"></script>
@@ -338,7 +358,7 @@
             showLogin('انتهت الجلسة. سجّل الدخول من جديد' + (dirty ? '، وستجد تعديلاتك غير المحفوظة كما هي.' : '.'));
             throw new Error('انتهت الجلسة. سجّل الدخول من جديد.');
         }
-        if (problem.code === 'PGRST202') throw new Error('لم يُشغَّل ملف قاعدة البيانات الخاص بهذه اللوحة بعد (distribution_v2.2.sql).');
+        if (problem.code === 'PGRST202') throw Object.assign(new Error('لم يُشغَّل ملف قاعدة البيانات الخاص بهذه اللوحة بعد (distribution_v2.2.sql ثم distribution_v3.0.sql).'), { missing: true });
         throw new Error(/[\u0600-\u06ff]/.test(problem.message || '') ? problem.message : `حدثت مشكلة في النظام (${res.status}).`);
     }
 
@@ -357,6 +377,8 @@
     let previous = null, stamp = '', day = null, saved = false, approvedAt = null, dirty = false;
     let areaOf = {};  // مكتب كل مشرف في اليوم: { S01: رقم المكتب }
     let teams = [];   // [{ code, area_id, work_type, supervisor_code, vehicle_code, device_code, leader_code, workers: [الرقم الوظيفي] }]
+    // المرحلتان: خطة مسائية تُحفظ كما اعتُمدت، ثم اعتماد نهائي في يوم العمل. staged = false: لم يُشغَّل distribution_v3.0.sql بعد، فتعمل اللوحة باعتماد واحد
+    let staged = false, plan = null, changes = [], planNames = {}, finalAt = null, finalVia = null, savedTeams = [], roles = [];
     let page = 'teams', filter = 'all', view = 'cards';
     try { if (localStorage.getItem('distribution-view') === 'table') view = 'table'; } catch {}
 
@@ -385,14 +407,23 @@
         const open = new Set(data.areas.filter(a => a.active).map(a => a.id));
         return Object.fromEntries(data.supervisors.filter(s => s.active && open.has(s.area_id)).map(s => [s.code, s.area_id]));
     }
+    const optional = promise => promise.catch(e => { if (e.missing) return null; throw e; });
+    const loadStages = date => optional(call('distribution_stages', { p_date: date }));
+    function setStages(saved, stages) {
+        approvedAt = saved.approved_at;
+        finalAt = saved.final_at || null;
+        savedTeams = structuredClone(saved.teams);
+        staged = !!stages;
+        ({ plan = null, changes = [], names: planNames = {}, via: finalVia = null } = stages || {});
+    }
     async function loadDay(date) {
-        const data = await call('distribution_board', { p_date: date });
+        const [data, stages] = await Promise.all([call('distribution_board', { p_date: date }), loadStages(date)]);
         workers = new Map();
         setLists(data);
         ({ stamp, previous, saved } = data);
         day = date;
         teams = data.day.teams;
-        approvedAt = data.day.approved_at;
+        setStages(data.day, stages);
         areaOf = saved ? data.day.supervisors : defaultAreas(data);
         dirty = false;
         assetStage = 'vehicle_code';
@@ -457,11 +488,19 @@
     }
     function renderState() {
         const button = (text, className, disabled, onclick) => el('button', { type: 'button', className, textContent: text, disabled, onclick });
+        const locked = isLocked(), future = day > today();
+        if (staged && approvedAt) {
+            $('state').textContent = `${dateText(day)}: ` + (finalAt ? 'التوزيع معتمد نهائيًا' + (finalVia === 'telegram' ? ' من تيليجرام' : '') + (locked ? '، ولا يعدّله إلا المدير' : '')
+                : 'الخطة المسائية معتمدة، ' + (future ? 'والاعتماد النهائي في يوم العمل' : 'ولم يُعتمد التوزيع نهائيًا بعد')) + (dirty ? '، وتوجد تعديلات لم تُحفظ' : '');
+            $('save-buttons').replaceChildren(locked ? '' : button('حفظ التعديلات', 'plain', !dirty, () => save(false)),
+                finalAt || future ? '' : button('اعتماد نهائي', 'green', !teams.length, () => save(false, true)));
+            return;
+        }
         const status = !saved ? 'لم يُحفظ توزيع لهذا اليوم بعد' : approvedAt ? 'التوزيع معتمد' : 'مسودة لم تُعتمد';
         $('state').textContent = `${dateText(day)}: ${status}` + (dirty ? '، وتوجد تعديلات لم تُحفظ' : '');
         $('save-buttons').replaceChildren(
             approvedAt ? '' : button('حفظ مسودة', 'plain', !dirty, () => save(false)),
-            button(approvedAt ? 'اعتماد التعديلات' : 'اعتماد التوزيع', 'green', !dirty && (!!approvedAt || !teams.length), () => save(true)));
+            button(approvedAt ? 'اعتماد التعديلات' : staged ? 'اعتماد الخطة المسائية' : 'اعتماد التوزيع', 'green', !dirty && (!!approvedAt || !teams.length), () => save(true)));
     }
     function renderBoard() {
         $('stat-teams').textContent = teams.length;
@@ -470,6 +509,7 @@
         $('copy').disabled = !previous;
         $('copy').title = previous ? 'توزيع ' + dateText(previous) : 'لا يوجد توزيع محفوظ قبل هذا اليوم';
         $('work-types').replaceChildren(...[...new Set([...workTypes, ...teams.map(t => t.work_type)])].filter(Boolean).map(value => el('option', { value })));
+        renderChanges();
         renderStats();
         renderLegend();
         renderSupervisors();
@@ -487,6 +527,94 @@
         $('teams').replaceChildren(...!list.length ? [el('p', { className: 'empty', textContent: teams.length ? 'لا توجد فرق في هذا المكتب.' : 'لا توجد فرق في هذا اليوم. اضغط «إضافة فرق»، أو «نسخ آخر توزيع».' })]
             : view === 'cards' ? list.map(teamCard) : [teamTable(list)]);
         if (view === 'table') renderPools();
+        // بعد الاعتماد النهائي يُعرض التوزيع للقراءة، إلا للمدير
+        const locked = isLocked();
+        $('copy').disabled ||= locked;
+        $('import').disabled = locked;
+        for (const node of [$('supervisors'), $('areas'), $('add-form'), $('pick-bar'), $('list-workers'), $('list-assets'), $('free-list'), ...$('teams').children]) node.inert = locked;
+    }
+
+    // ===== الخطة المسائية وما تغيّر عنها =====
+    const REASONS = [['absence', 'غياب'], ['swap', 'تبديل'], ['asset', 'سيارة أو جهاز'], ['other', 'سبب آخر']];
+    const reasonText = key => REASONS.find(r => r[0] === key)?.[1] || '';
+    const isLocked = () => staged && !!finalAt && !roles.includes('manager');
+    const percent = (n, total) => `${n} من ${total}` + (total ? ` (${Math.round(n / total * 100)}%)` : '');
+    const teamKey = t => t && JSON.stringify([t.area_id ?? null, t.work_type.replace(/\s+/g, ' ').trim(), t.supervisor_code, t.vehicle_code, t.device_code, t.device2_code || '', t.leader_code, [...t.workers].sort()]);
+    // الفرق التي تختلف بين نسختين: [{ code, before, after }]. الملاحظات لا تُعد تغييرًا
+    function diffTeams(from, to) {
+        const a = new Map(from.map(t => [t.code, t])), b = new Map(to.map(t => [t.code, t]));
+        return [...new Set([...a.keys(), ...b.keys()])].filter(code => teamKey(a.get(code)) !== teamKey(b.get(code)))
+            .sort((x, y) => x.slice(1) - y.slice(1)).map(code => ({ code, before: a.get(code), after: b.get(code) }));
+    }
+    const workerName = code => shortNames.get(code) || planNames[code] || code;
+    // وصف التغيير في جمل قصيرة. from وto: كل الفرق في النسختين، لمعرفة من أين جاء العامل وإلى أين ذهب
+    function describe({ before, after }, from, to) {
+        const lines = [], where = (list, code) => list.find(t => t.workers.includes(code));
+        if (!before) lines.push('فرقة أُضيفت');
+        if (!after) lines.push('فرقة أُلغيت');
+        for (const code of before?.workers || []) if (!after?.workers.includes(code)) { const t = where(to, code); lines.push(`خرج ${workerName(code)}` + (t ? ` إلى ${teamName(t.code)}` : '')); }
+        for (const code of after?.workers || []) if (!before?.workers.includes(code)) { const t = where(from, code); lines.push(`دخل ${workerName(code)}` + (t ? ` من ${teamName(t.code)}` : '')); }
+        if (before && after) {
+            const name = (list, code) => list.find(x => x.code === code)?.name || code;
+            const field = (title, a, b, text) => { if ((a || '') !== (b || '')) lines.push(`${title}: ${b ? text(b) : 'بلا تعيين'}` + (a ? ` بدلًا من ${text(a)}` : '')); };
+            field('المشرف', before.supervisor_code, after.supervisor_code, c => name(supervisors, c));
+            field('المكتب', before.area_id, after.area_id, areaName);
+            field('السيارة', before.vehicle_code, after.vehicle_code, c => name(vehicles, c));
+            field('الجهاز', before.device_code, after.device_code, c => name(devices, c));
+            field('الجهاز الإضافي', before.device2_code, after.device2_code, c => name(devices, c));
+            field('نوع العمل', before.work_type, after.work_type, String);
+            field('مسؤول الفريق', before.leader_code, after.leader_code, workerName);
+        }
+        return lines;
+    }
+    function suggestReason({ before, after }, to) {
+        const out = (before?.workers || []).filter(code => !after?.workers.includes(code)), joined = (after?.workers || []).filter(code => !before?.workers.includes(code));
+        if (out.some(code => !to.some(t => t.workers.includes(code)))) return 'absence';
+        if (out.length || joined.length) return 'swap';
+        return ['vehicle_code', 'device_code', 'device2_code'].some(key => (before?.[key] || '') !== (after?.[key] || '')) ? 'asset' : 'swap';
+    }
+    const planDiff = () => staged && approvedAt && plan ? diffTeams(plan, teams) : [];
+    function renderChanges() {
+        const list = planDiff();
+        $('changes').hidden = !(staged && approvedAt && plan);
+        if ($('changes').hidden) return;
+        const teamsOf = all => new Map(all.flatMap(t => t.workers.map(code => [code, t.code]))), a = teamsOf(plan), b = teamsOf(teams);
+        const moved = [...new Set([...a.keys(), ...b.keys()])].filter(code => a.get(code) !== b.get(code)).length;
+        $('changes').replaceChildren(...[el('h2', { textContent: 'ما تغيّر عن الخطة المسائية' }),
+            el('p', { className: 'hint', textContent: list.length ? `الفرق المتغيرة: ${percent(list.length, new Set([...plan, ...teams].map(t => t.code)).size)}. العمال المتغيرون: ${percent(moved, a.size)}.` : 'لا تغيير. التوزيع مطابق للخطة المسائية.' }),
+            list.length ? el('div', { className: 'scroll' }, table(['الفرقة', 'التغيير', 'السبب'], list.map(d => {
+                const last = changes.filter(c => c.team === d.code).at(-1);
+                return [teamName(d.code), el('ul', {}, ...describe(d, plan, teams).map(textContent => el('li', { textContent }))),
+                    last ? reasonText(last.reason) + (last.note ? `: ${last.note}` : '') + (last.after_final ? ' (بعد الاعتماد النهائي)' : '') : 'يُكتب عند الحفظ'];
+            }))) : null].filter(Boolean));
+    }
+
+    // يسأل عن سبب كل فرقة تغيّرت منذ آخر حفظ، ثم يتابع بالأسباب
+    function askReasons(list, next, label, then) {
+        const chosen = Object.fromEntries(list.map(d => [d.code, { reason: suggestReason(d, next), note: '' }]));
+        const draw = () => $('reason-list').replaceChildren(...list.map(d => {
+            const row = chosen[d.code], id = 'reason-' + d.code;
+            const note = el('input', { value: row.note, maxLength: 300, placeholder: row.reason === 'other' ? 'اكتب السبب' : 'توضيح (اختياري)', oninput: () => { row.note = note.value; } });
+            note.setAttribute('aria-label', 'توضيح، ' + teamName(d.code));
+            const tabs = el('div', { className: 'tabs', id });
+            const box = el('section', { className: 'reason' }, el('strong', { textContent: teamName(d.code) }), el('p', { textContent: describe(d, savedTeams, next).join('، ') || 'تغيير في بيانات الفرقة' }), tabs, note);
+            tabs.replaceChildren(...REASONS.map(([value, textContent]) => {
+                const b = el('button', { type: 'button', textContent, onclick: () => { row.reason = value; draw(); [...$(id).children].find(x => x.textContent === textContent).focus(); } });
+                b.setAttribute('aria-pressed', String(value === row.reason));
+                return b;
+            }));
+            return box;
+        }));
+        draw();
+        say('reason-message', '');
+        $('reason-save').textContent = label;
+        $('reason-save').onclick = () => {
+            const missing = list.filter(d => chosen[d.code].reason === 'other' && !chosen[d.code].note.trim());
+            if (missing.length) { say('reason-message', `اكتب السبب: ${missing.map(d => teamName(d.code)).join('، ')}.`); $('reason-dialog').scrollTo(0, 0); return; }
+            $('reason-dialog').close();
+            then(chosen);
+        };
+        $('reason-dialog').showModal();
     }
 
     // ===== الإحصائيات بعد الاعتماد =====
@@ -496,7 +624,7 @@
         const used = (list, key) => new Set(list.flatMap(t => slotsOf(key).map(slot => t[slot])).filter(Boolean)).size;
         const row = (name, list) => [name, list.length, list.reduce((n, t) => n + t.workers.length, 0), used(list, 'supervisor_code'), used(list, 'device_code'), used(list, 'vehicle_code')].map(String);
         const ids = [...new Set([...areas.filter(a => a.active).map(a => a.id), ...teams.map(t => t.area_id)])];
-        $('stats').replaceChildren(el('h2', { textContent: 'إحصائيات التوزيع المعتمد' }), el('p', { className: 'hint', textContent: dateText(day) }),
+        $('stats').replaceChildren(el('h2', { textContent: !staged ? 'إحصائيات التوزيع المعتمد' : finalAt ? 'إحصائيات التوزيع النهائي' : 'إحصائيات التوزيع قبل الاعتماد النهائي' }), el('p', { className: 'hint', textContent: dateText(day) }),
             el('div', { className: 'scroll' }, table(['المكتب', 'الفرق', 'العمال', 'المشرفون', 'الأجهزة المسندة', 'السيارات المسندة'],
                 ids.map(id => row(areaName(id), teams.filter(t => t.area_id === id))), row('الإجمالي', teams))));
     }
@@ -658,8 +786,9 @@
     }
     function teamCard(team) {
         const name = teamName(team.code), [area, supervisor, type, device, vehicle, leader, notes, device2] = FIELDS.map(f => control(team, f, true));
-        return el('article', { className: 'card team', id: 'team-' + team.code },
-            el('header', {}, el('h2', { textContent: name }), el('span', { className: 'tag', textContent: workersText(team.workers.length) }), removeButton(team)),
+        const isMoved = planDiff().some(d => d.code === team.code);
+        return el('article', { className: 'card team' + (isMoved ? ' moved' : ''), id: 'team-' + team.code },
+            el('header', {}, el('h2', { textContent: name }), isMoved ? el('span', { className: 'tag moved', textContent: 'تغيّرت' }) : null, el('span', { className: 'tag', textContent: workersText(team.workers.length) }), removeButton(team)),
             el('div', { className: 'body' }, el('div', { className: 'pair' }, area, supervisor, type, device, vehicle, leader, extraDevice(team) && team.device_code || team.device2_code ? device2 : null), notes, extraWarning(team), ...sharedWarnings(team),
                 ...team.workers.map(code => {
                     const w = workers.get(code);
@@ -674,6 +803,7 @@
                 searchBox(team)));
     }
     function teamTable(list) {
+        const moved = new Set(planDiff().map(d => d.code));
         const node = table(['الفرقة', 'أسماء العمال', 'المكتب', 'نوع العمل', 'المشرف', 'الجهاز', 'السيارة', ''], list.map(team => {
             const [area, supervisor, type] = FIELDS.map(f => control(team, f, false)), [vehicleShared, deviceShared] = sharedWarnings(team);
             const put = el('button', { type: 'button', className: 'small green put', textContent: 'وضع هنا', onclick: () => { place(picked, team); clearPicks(); } });
@@ -685,11 +815,11 @@
                 clearPicks();
                 render();
                 $('team-' + team.code).scrollIntoView({ block: 'center' });
-            } }), put, el('span', { className: 'tag', textContent: workersText(team.workers.length) })),
+            } }), put, el('span', { className: 'tag', textContent: workersText(team.workers.length) }), moved.has(team.code) ? el('span', { className: 'tag moved', textContent: 'تغيّرت' }) : null),
             el('td', { className: 'names' }, el('div', { className: 'picks' }, ...team.workers.map(code => workerPick(code, team))), workerInput(team)),
             area, el('td', {}, type, control(team, FIELDS.find(f => f[0] === 'notes'), false)), supervisor, asset('device_code', extraWarning(team), deviceShared), asset('vehicle_code', vehicleShared), removeButton(team)];
         }));
-        [...node.tBodies[0].rows].forEach((row, i) => { row.dataset.team = list[i].code; });
+        [...node.tBodies[0].rows].forEach((row, i) => { row.dataset.team = list[i].code; row.classList.toggle('moved', moved.has(list[i].code)); });
         return node;
     }
 
@@ -1157,22 +1287,32 @@
             try { await loadDay(next); } catch (e) { $('date').value = day; throw e; }
         });
     };
-    function save(approve) {
-        const empty = teams.filter(isEmpty);
-        if (approve && empty.length && empty.length < teams.length && !confirm(`عدد الفرق التي بلا عمال: ${empty.length}، وستُحذف من هذا اليوم عند الاعتماد. هل تريد المتابعة؟`)) return;
-        const list = approve && empty.length < teams.length ? teams.filter(t => !isEmpty(t)) : teams;
+    function save(approve, final = false) {
+        const empty = teams.filter(isEmpty), whole = approve || staged && !!approvedAt;
+        if (whole && empty.length && empty.length < teams.length && !confirm(`عدد الفرق التي بلا عمال: ${empty.length}، وستُحذف من هذا اليوم عند ${approve ? 'الاعتماد' : 'الحفظ'}. هل تريد المتابعة؟`)) return;
+        const list = whole && empty.length < teams.length ? teams.filter(t => !isEmpty(t)) : teams;
+        const changedTeams = staged && approvedAt ? diffTeams(savedTeams, list) : [];
+        if (final && !confirm(`اعتماد توزيع ${dateText(day)} نهائيًا؟ بعد ذلك لا يعدّله إلا المدير.`)) return;
+        if (changedTeams.length) askReasons(changedTeams, list, final ? 'حفظ التعديلات واعتماد نهائي' : 'حفظ التعديلات', reasons => send(list, approve, final, reasons));
+        else send(list, approve, final, {});
+    }
+    function send(list, approve, final, reasons) {
         run('message', async () => {
-            const result = await call('distribution_save_day', { p_date: day, p_day: { supervisors: areaOf, teams: list }, p_approve: approve, p_stamp: stamp });
+            const edited = staged && !!approvedAt;
+            const result = await call('distribution_save_day', { p_date: day, p_day: { supervisors: areaOf, teams: list }, p_approve: approve, p_stamp: stamp, ...staged ? { p_reasons: reasons, p_final: final } : {} });
             stamp = result.stamp;
             teams = result.day.teams;
             areaOf = result.day.supervisors;
-            approvedAt = result.day.approved_at;
             saved = true;
             dirty = false;
+            // حُفظ اليوم فعلًا، فتعذر تحميل سجل التغييرات بعده لا يُعرض على أنه فشل في الحفظ
+            const stages = staged ? await loadStages(day).catch(() => null) : null;
+            setStages(result.day, stages || (staged ? { plan, changes, names: planNames, via: finalVia } : null));
             render();
             const missing = [['device_code', 'بلا جهاز'], ['vehicle_code', 'بلا سيارة'], ['work_type', 'بلا نوع عمل'], ['leader_code', 'بلا مسؤول فريق']].map(([key, text]) => [teams.filter(t => !t[key]).length, text]).filter(([n]) => n);
-            say('message', (approve ? 'اعتُمد توزيع ' : 'حُفظت مسودة ') + dateText(day) + '.' + (approve && missing.length ? ' للعلم، عدد الفرق: ' + missing.map(([n, text]) => `${text} ${n}`).join('، ') + '.' : ''), 'good');
-            if (approve) $('stats').scrollIntoView({ block: 'start' });
+            const done = final ? 'اعتُمد نهائيًا توزيع ' : edited ? 'حُفظت تعديلات ' : !approve ? 'حُفظت مسودة ' : staged ? 'اعتُمدت الخطة المسائية ليوم ' : 'اعتُمد توزيع ';
+            say('message', done + dateText(day) + '.' + ((approve || final) && missing.length ? ' للعلم، عدد الفرق: ' + missing.map(([n, text]) => `${text} ${n}`).join('، ') + '.' : ''), 'good');
+            if (approve || final) $('stats').scrollIntoView({ block: 'start' });
         });
     }
 
@@ -1503,14 +1643,14 @@
     $('import-read').onclick = () => importRun(async () => openSheets([{ name: '', rows: readText($('import-text').value) }].filter(s => s.rows.length)));
 
     // ===== التقارير =====
-    let reportRows = [];
+    let reportRows = [], dayStates = new Map();
     const HEADS = ['التاريخ', 'الفرقة', 'المكتب', 'نوع العمل', 'المشرف', 'الجهاز', 'السيارة', 'الدور في الفرقة', 'ملاحظات الفرقة', 'عمل مع'];
     const rowTeam = r => r.team_name || teamName(r.team);
     function withMates(rows) {
         const groups = Map.groupBy ? Map.groupBy(rows, r => r.date + r.team) : rows.reduce((m, r) => m.set(r.date + r.team, [...m.get(r.date + r.team) || [], r]), new Map());
         return rows.map(r => ({ ...r, mates: groups.get(r.date + r.team).filter(x => x.code !== r.code).map(x => x.name).join('، ') }));
     }
-    const detail = r => [r.date, rowTeam(r) + (r.approved ? '' : ' (غير معتمد)'), r.area, r.work_type, r.supervisor, r.device, r.vehicle, r.leader ? 'مسؤول الفريق' : 'عضو', r.notes, r.mates].map(x => String(x ?? ''));
+    const detail = r => [r.date, rowTeam(r) + (!r.approved ? ' (غير معتمد)' : staged && dayStates.get(r.date)?.final === false ? ' (لم يُعتمد نهائيًا)' : ''), r.area, r.work_type, r.supervisor, r.device, r.vehicle, r.leader ? 'مسؤول الفريق' : 'عضو', r.notes, r.mates].map(x => String(x ?? ''));
     function reportShown() {
         const words = plain($('report-search').value).split(' ').filter(Boolean);
         return reportRows.filter(r => words.every(x => plain(r.name + ' ' + r.code).includes(x)));
@@ -1528,9 +1668,21 @@
             ...[rows.length, rows.filter(r => r.leader).length].map(String), ...['area', 'supervisor'].map(key => [...new Set(rows.map(r => r[key]).filter(Boolean))].join('، '))
         ])) : el('p', { className: 'empty', textContent: 'لا توجد سجلات في هذه المدة.' }));
     }
+    // نسبة التغيير بين الخطة المسائية والتوزيع الأخير، لكل يوم له خطة محفوظة
+    function renderChangeReport(days) {
+        const list = days.filter(d => d.planned), sum = key => list.reduce((n, d) => n + d[key], 0);
+        const reasons = all => REASONS.map(([key, text]) => [text, all.reduce((n, d) => n + (d.reasons[key] || 0), 0)]).filter(([, n]) => n).map(([text, n]) => `${text}: ${n}`).join('، ');
+        $('change-report').replaceChildren(...list.length ? [el('h3', { textContent: 'نسبة التغيير اليومية' }), el('p', { className: 'hint', textContent: 'الفرق والعمال الذين اختلفوا بين الخطة المسائية والتوزيع الأخير، وعدد الفرق لكل سبب.' }),
+            table(['اليوم', 'الحالة', 'الفرق المتغيرة', 'العمال المتغيرون', 'الأسباب'], list.map(d => [dateText(d.date), d.final ? 'معتمد نهائيًا' : 'لم يُعتمد نهائيًا', percent(d.changed, d.teams), percent(d.moved, d.workers), reasons([d])]),
+                ['الإجمالي', '', percent(sum('changed'), sum('teams')), percent(sum('moved'), sum('workers')), reasons(list)])] : []);
+    }
     $('show-report').onclick = () => run('login-message', async () => {
-        reportRows = withMates(await call('distribution_report', { p_from: $('from').value || null, p_to: $('to').value || null }));
+        const range = { p_from: $('from').value || null, p_to: $('to').value || null };
+        const [rows, days] = await Promise.all([call('distribution_report', range), staged ? optional(call('distribution_change_report', range)) : null]);
+        reportRows = withMates(rows);
+        dayStates = new Map((days || []).map(d => [d.date, d]));
         renderReport();
+        renderChangeReport(days || []);
     });
     $('report-search').oninput = () => { if (reportRows.length) renderReport(); };
     $('export').onclick = () => {
@@ -1587,6 +1739,42 @@
     $('manage').onclick = () => { say('manage-message', ''); showManage(); $('manage-dialog').showModal(); };
     document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
 
+    // ===== تنبيه تيليجرام (لحساب مدير المشرفين، بعد تشغيل distribution_telegram_v1.0.sql) =====
+    async function checkTelegram() {
+        $('telegram').hidden = true;
+        if (roles.includes('supervisors_manager')) $('telegram').hidden = await optional(call('distribution_telegram_status')).catch(() => null) === null;
+    }
+    async function telegramLink() {
+        await call('distribution_telegram_status'); // تجدد الجلسة إن انتهت قبل استدعاء البوت
+        let res;
+        try {
+            res = await fetch(SUPABASE_URL + '/functions/v1/distribution-bot', { method: 'POST', body: JSON.stringify({ action: 'link' }),
+                headers: { apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'application/json' } });
+        } catch { throw new Error('تعذر الوصول إلى البوت. تأكد من نشر الدالة distribution-bot ومن اتصال الإنترنت.'); }
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && /^https:\/\/t\.me\//.test(data.url)) return data.url;
+        throw new Error({ token: 'لم يُحفظ رمز البوت في Supabase بعد (TELEGRAM_BOT_TOKEN).', used: 'هذا البوت مربوط ببرنامج آخر. أنشئ بوتًا جديدًا للوحة التوزيع واحفظ رمزه في Supabase.', role: 'سؤال الصباح لحساب مدير المشرفين فقط.' }[data.error]
+            || (res.status === 401 ? 'أوقف خيار Verify JWT للدالة distribution-bot في Supabase.' : `لم يستجب البوت (${res.status}). راجع نشر الدالة ورمز البوت.`));
+    }
+    async function showTelegram() {
+        const linked = await call('distribution_telegram_status');
+        $('telegram-body').replaceChildren(el('p', {}, el('strong', { textContent: linked ? 'حسابك مربوط بتيليجرام.' : 'حسابك غير مربوط بعد.' })),
+            el('div', { className: 'buttons' }, el('button', { type: 'button', textContent: linked ? 'الربط بحساب تيليجرام آخر' : 'إنشاء رابط الربط', onclick: () => run('telegram-message', async () => {
+                const href = await telegramLink();
+                $('telegram-body').replaceChildren(el('p', { textContent: 'افتح الرابط من حسابك في تيليجرام ثم اضغط «ابدأ» (Start). يصلح الرابط مرة واحدة لمدة 15 دقيقة، فلا ترسله إلى أحد.' }),
+                    el('p', {}, el('a', { href, target: '_blank', rel: 'noopener noreferrer', textContent: 'فتح البوت في تيليجرام' })),
+                    el('button', { type: 'button', className: 'plain', textContent: 'تحقق من الربط', onclick: () => run('telegram-message', showTelegram) }));
+            }) }), linked ? el('button', { type: 'button', className: 'plain', textContent: 'إلغاء الربط', onclick: () => run('telegram-message', async () => {
+                await call('distribution_telegram_unlink');
+                await showTelegram();
+            }) }) : null));
+    }
+    $('telegram').onclick = () => run('message', async () => {
+        say('telegram-message', '');
+        await showTelegram();
+        $('telegram-dialog').showModal();
+    });
+
     // ===== البداية =====
     function showLogin(text) {
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
@@ -1596,7 +1784,7 @@
     }
     async function open() {
         try {
-            const roles = await call('my_roles');
+            roles = await call('my_roles');
             if (!roles.includes('manager') && !roles.includes('supervisors_manager')) throw new Error('هذه اللوحة لمدير المشرفين والمدير فقط.');
             if (!dirty) await loadDay(day || today());
         } catch (e) {
@@ -1606,6 +1794,7 @@
         }
         $('login').hidden = true;
         $('board').hidden = $('actions').hidden = false;
+        checkTelegram();
     }
     $('login').addEventListener('submit', e => {
         e.preventDefault();
