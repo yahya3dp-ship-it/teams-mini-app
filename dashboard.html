@@ -1,15 +1,22 @@
 <!DOCTYPE html>
-<!-- لوحة توزيع الفرق | الإصدار v3.4 | 2026-12-29 -->
+<!-- لوحة توزيع الفرق | الإصدار v3.6 | 2026-12-29 -->
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex">
     <!-- لا يوجد أي سكريبت خارجي، والاتصال مسموح به مع Supabase فقط -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://*.supabase.co; base-uri 'none'; form-action 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; connect-src https://*.supabase.co; base-uri 'none'; form-action 'none'">
     <title>توزيع فرق العمل اليومي</title>
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <!-- يُفتح الاتصال بالقاعدة ويُطلب الخط مبكرًا، دون انتظار بقية الصفحة -->
+    <link rel="preconnect" href="https://wgiojybhlswfokksllqh.supabase.co" crossorigin>
+    <link rel="preload" href="fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin>
     <style>
+        /* الخط محفوظ في موقعنا: تظهر الصفحة فورًا بخط الجهاز، ثم يُطبَّق الخط عند وصوله */
+        @font-face { font-family: 'Cairo'; src: url('fonts/cairo-latin.woff2') format('woff2'); font-weight: 400 800; font-display: swap;
+            unicode-range: U+0020-007E, U+00A0, U+00AB, U+00B7, U+00BB, U+00C0-00FF, U+2010-2015, U+2018-201D, U+2022, U+2026; }
+        @font-face { font-family: 'Cairo'; src: url('fonts/cairo-arabic.woff2') format('woff2'); font-weight: 400 800; font-display: swap;
+            unicode-range: U+060C, U+061B, U+061F, U+0621-063A, U+0640-0655, U+0660-066C, U+0670-0671, U+0679, U+067E, U+0686, U+0688, U+0691, U+0698, U+06A9, U+06AF, U+06BA, U+06BE, U+06C0-06C3, U+06CC, U+06D2-06D4, U+06F0-06F9, U+200C-200F; }
         /* ألوان الهوية: الكحلي #214165 والأخضر #4e8866 */
         * { box-sizing: border-box; }
         body { margin: 0; font-family: 'Cairo', Tahoma, sans-serif; background: #f1f5f9; color: #0f172a; line-height: 1.6; }
@@ -112,7 +119,7 @@
         .table-view .bench { display: grid; grid-template-columns: 205px minmax(0, 1fr) 165px; gap: .75rem; align-items: start; }
         .pool { position: sticky; top: .5rem; display: flex; flex-direction: column; gap: .5rem; max-height: calc(100vh - 7rem); padding: .6rem; background: #f8fafc; border: 1px solid #b9cadc; border-radius: .75rem; }
         .pool h3 { display: flex; justify-content: space-between; margin: 0; }
-        .pool .list { display: flex; flex-direction: column; gap: .3rem; min-height: 3rem; overflow-y: auto; }
+        .pool .list { display: flex; flex-direction: column; gap: .3rem; min-height: 3rem; overflow-y: auto; overflow-anchor: none; }
         #pool-assets .tabs { flex-wrap: nowrap; gap: .3rem; }
         #pool-assets .tabs button { flex: 1; min-height: 40px; padding: .2rem; font-size: .85rem; }
         .pool .list > button { flex: none; }
@@ -272,7 +279,7 @@
             <div class="buttons" id="save-buttons"></div>
         </section>
     </div>
-    <footer>v3.5</footer>
+    <footer>v3.6</footer>
 </main>
 
 <dialog id="free-dialog" aria-labelledby="free-title"><header><h2 id="free-title">العمال المتاحون</h2><button type="button" data-close>إغلاق</button></header><div id="free-list"></div></dialog>
@@ -393,7 +400,9 @@
     const shownTeams = () => teams.filter(t => filter === 'all' || t.area_id === filter);
     const daySupervisors = () => supervisors.filter(s => s.active || areaOf[s.code] || teams.some(t => t.supervisor_code === s.code));
 
+    let listsVersion = 0; // يزيد مع كل تحديث للقوائم، فيُعاد رسم كل ما بُني منها
     function setLists(data) {
+        listsVersion++;
         for (const w of data.workers) workers.set(w.code, w);
         ({ supervisors, areas, vehicles, devices } = data);
         teamNames = data.team_names;
@@ -416,8 +425,9 @@
         staged = !!stages;
         ({ plan = null, changes = [], names: planNames = {}, via: finalVia = null } = stages || {});
     }
-    async function loadDay(date) {
-        const [data, stages] = await Promise.all([call('distribution_board', { p_date: date }), loadStages(date)]);
+    const fetchDay = date => Promise.all([call('distribution_board', { p_date: date }), loadStages(date)]);
+    const loadDay = async date => showDay(date, await fetchDay(date));
+    function showDay(date, [data, stages]) {
         workers = new Map();
         setLists(data);
         ({ stamp, previous, saved } = data);
@@ -502,6 +512,38 @@
             approvedAt ? '' : button('حفظ مسودة', 'plain', !dirty, () => save(false)),
             button(approvedAt ? 'اعتماد التعديلات' : staged ? 'اعتماد الخطة المسائية' : 'اعتماد التوزيع', 'green', !dirty && (!!approvedAt || !teams.length), () => save(true)));
     }
+    // ===== إعادة الرسم الجزئية =====
+    // يبقى العنصر الذي لم يتغيّر في مكانه، ولا يُبنى من جديد إلا ما تغيّر
+    function putNodes(parent, nodes) {
+        const keep = new Set(nodes);
+        for (const node of [...parent.childNodes]) if (!keep.has(node)) node.remove();
+        nodes.forEach((node, i) => { if (parent.childNodes[i] !== node) parent.insertBefore(node, parent.childNodes[i] || null); });
+    }
+    // ما بُني سابقًا: { المعرّف: { key, node } }. يُعاد بناء العنصر إذا تغيّر أي مما يظهر فيه (key)
+    function reuse(store, id, key, make) {
+        const old = store.get(id);
+        if (old?.key === key) {
+            // ما كُتب في خانات البحث ولم يُقبل يُمسح، كما لو بُنيت من جديد
+            for (const input of old.node.querySelectorAll('input[list^=names-], input[type=search]')) if (input.value) input.value = '';
+            return old.node;
+        }
+        const node = make();
+        store.set(id, { key, node });
+        return node;
+    }
+    const drawn = { cards: new Map(), table: new Map() }, teamIds = new WeakMap(), poolNodes = new Map();
+    let teamId = 0;
+    function drawnTeams(list) {
+        const moved = new Set(planDiff().map(d => d.code)), offices = JSON.stringify(daySupervisors().map(s => [s.code, areaOf[s.code]])), store = drawn[view];
+        for (const code of store.keys()) if (!teams.some(t => t.code === code)) store.delete(code);
+        return list.map(team => {
+            // أزرار الفرقة مرتبطة بسجلها نفسه، فإن حل محله سجل آخر بُنيت من جديد
+            if (!teamIds.has(team)) teamIds.set(team, ++teamId);
+            const shared = sharedTexts(team), isMoved = moved.has(team.code);
+            return reuse(store, team.code, JSON.stringify([listsVersion, day, offices, teamIds.get(team), team, isMoved, shared]),
+                () => (view === 'cards' ? teamCard : teamRow)(team, isMoved, shared));
+        });
+    }
     function renderBoard() {
         $('stat-teams').textContent = teams.length;
         $('stat-assigned').textContent = teams.reduce((n, t) => n + t.workers.length, 0);
@@ -524,8 +566,9 @@
         $('pool-workers').hidden = $('pool-assets').hidden = $('pick-bar').hidden = view === 'cards';
         const list = shownTeams();
         $('teams').className = view === 'cards' && list.length ? 'cards' : 'scroll';
-        $('teams').replaceChildren(...!list.length ? [el('p', { className: 'empty', textContent: teams.length ? 'لا توجد فرق في هذا المكتب.' : 'لا توجد فرق في هذا اليوم. اضغط «إضافة فرق»، أو «نسخ آخر توزيع».' })]
-            : view === 'cards' ? list.map(teamCard) : [teamTable(list)]);
+        const nodes = drawnTeams(list);
+        putNodes($('teams'), !list.length ? [el('p', { className: 'empty', textContent: teams.length ? 'لا توجد فرق في هذا المكتب.' : 'لا توجد فرق في هذا اليوم. اضغط «إضافة فرق»، أو «نسخ آخر توزيع».' })]
+            : view === 'cards' ? nodes : [teamTable(nodes)]);
         if (view === 'table') renderPools();
         // بعد الاعتماد النهائي يُعرض التوزيع للقراءة، إلا للمدير
         const locked = isLocked();
@@ -768,12 +811,14 @@
         if (!labelled) { input.setAttribute('aria-label', `${title}، ${teamName(team.code)}`); return input; }
         return el('div', {}, el('label', { htmlFor: input.id, textContent: title }), input);
     }
-    function sharedWarnings(team) {
+    // نص التنبيه إن كانت السيارة أو الجهاز مع فرقة أخرى أيضًا
+    function sharedTexts(team) {
         return [['vehicle_code', 'السيارة'], ['device_code', 'الجهاز']].map(([key, title]) => {
             const others = [...new Set(slotsOf(key).filter(slot => team[slot]).flatMap(slot => usedBy(key, team[slot])).filter(t => t !== team).map(t => teamName(t.code)))];
-            return others.length ? el('p', { className: 'warn', textContent: `${title}: الاختيار نفسه في ${others.join('، ')}` }) : null;
+            return others.length ? `${title}: الاختيار نفسه في ${others.join('، ')}` : '';
         });
     }
+    const warning = textContent => textContent ? el('p', { className: 'warn', textContent }) : null;
     function removeButton(team) {
         const name = teamName(team.code);
         const remove = el('button', { type: 'button', className: 'icon', textContent: '×', title: 'حذف ' + name, onclick: () => {
@@ -784,12 +829,11 @@
         remove.setAttribute('aria-label', remove.title);
         return remove;
     }
-    function teamCard(team) {
+    function teamCard(team, isMoved, shared) {
         const name = teamName(team.code), [area, supervisor, type, device, vehicle, leader, notes, device2] = FIELDS.map(f => control(team, f, true));
-        const isMoved = planDiff().some(d => d.code === team.code);
         return el('article', { className: 'card team' + (isMoved ? ' moved' : ''), id: 'team-' + team.code },
             el('header', {}, el('h2', { textContent: name }), isMoved ? el('span', { className: 'tag moved', textContent: 'تغيّرت' }) : null, el('span', { className: 'tag', textContent: workersText(team.workers.length) }), removeButton(team)),
-            el('div', { className: 'body' }, el('div', { className: 'pair' }, area, supervisor, type, device, vehicle, leader, extraDevice(team) && team.device_code || team.device2_code ? device2 : null), notes, extraWarning(team), ...sharedWarnings(team),
+            el('div', { className: 'body' }, el('div', { className: 'pair' }, area, supervisor, type, device, vehicle, leader, extraDevice(team) && team.device_code || team.device2_code ? device2 : null), notes, extraWarning(team), ...shared.map(warning),
                 ...team.workers.map(code => {
                     const w = workers.get(code);
                     const out = el('button', { type: 'button', className: 'icon', textContent: '×', title: 'إزالة من الفرقة', onclick: () => {
@@ -802,25 +846,29 @@
                 isEmpty(team) ? el('p', { className: 'empty', textContent: 'لا عمال في هذه الفرقة بعد.' }) : null,
                 searchBox(team)));
     }
-    function teamTable(list) {
-        const moved = new Set(planDiff().map(d => d.code));
-        const node = table(['الفرقة', 'أسماء العمال', 'المكتب', 'نوع العمل', 'المشرف', 'الجهاز', 'السيارة', ''], list.map(team => {
-            const [area, supervisor, type] = FIELDS.map(f => control(team, f, false)), [vehicleShared, deviceShared] = sharedWarnings(team);
-            const put = el('button', { type: 'button', className: 'small green put', textContent: 'وضع هنا', onclick: () => { place(picked, team); clearPicks(); } });
-            put.setAttribute('aria-label', 'وضع المحدد في ' + teamName(team.code));
-            const asset = (key, ...warnings) => el('td', { className: 'asset' }, ...slotsOf(key).filter(slot => team[slot]).map(slot => assetPick(key, team[slot], team)),
-                openSlot(team, key) ? assetInput(key, team) : null, ...warnings);
-            return [el('td', {}, el('button', { type: 'button', className: 'link', textContent: teamName(team.code), title: 'فتح بطاقة الفرقة', onclick: () => {
+    let tableNode = null;
+    function teamTable(rows) {
+        tableNode ??= table(['الفرقة', 'أسماء العمال', 'المكتب', 'نوع العمل', 'المشرف', 'الجهاز', 'السيارة', ''], []);
+        putNodes(tableNode.tBodies[0], rows);
+        return tableNode;
+    }
+    function teamRow(team, isMoved, shared) {
+        const [area, supervisor, type] = FIELDS.slice(0, 3).map(f => control(team, f, false)), [vehicleShared, deviceShared] = shared.map(warning);
+        const put = el('button', { type: 'button', className: 'small green put', textContent: 'وضع هنا', onclick: () => { place(picked, team); clearPicks(); } });
+        put.setAttribute('aria-label', 'وضع المحدد في ' + teamName(team.code));
+        const asset = (key, ...warnings) => el('td', { className: 'asset' }, ...slotsOf(key).filter(slot => team[slot]).map(slot => assetPick(key, team[slot], team)),
+            openSlot(team, key) ? assetInput(key, team) : null, ...warnings);
+        const row = el('tr', {}, ...[el('td', {}, el('button', { type: 'button', className: 'link', textContent: teamName(team.code), title: 'فتح بطاقة الفرقة', onclick: () => {
                 view = 'cards';
                 clearPicks();
                 render();
                 $('team-' + team.code).scrollIntoView({ block: 'center' });
-            } }), put, el('span', { className: 'tag', textContent: workersText(team.workers.length) }), moved.has(team.code) ? el('span', { className: 'tag moved', textContent: 'تغيّرت' }) : null),
+            } }), put, el('span', { className: 'tag', textContent: workersText(team.workers.length) }), isMoved ? el('span', { className: 'tag moved', textContent: 'تغيّرت' }) : null),
             el('td', { className: 'names' }, el('div', { className: 'picks' }, ...team.workers.map(code => workerPick(code, team))), workerInput(team)),
-            area, el('td', {}, type, control(team, FIELDS.find(f => f[0] === 'notes'), false)), supervisor, asset('device_code', extraWarning(team), deviceShared), asset('vehicle_code', vehicleShared), removeButton(team)];
-        }));
-        [...node.tBodies[0].rows].forEach((row, i) => { row.dataset.team = list[i].code; row.classList.toggle('moved', moved.has(list[i].code)); });
-        return node;
+            area, el('td', {}, type, control(team, FIELDS.find(f => f[0] === 'notes'), false)), supervisor, asset('device_code', extraWarning(team), deviceShared), asset('vehicle_code', vehicleShared), removeButton(team)].map(cell));
+        row.dataset.team = team.code;
+        row.classList.toggle('moved', isMoved);
+        return row;
     }
 
     // ===== التوزيع بالسحب في الجدول =====
@@ -1033,7 +1081,7 @@
             $('names-' + k).replaceChildren(...list.map(x => el('option', { value: x.name, label: [x.name, x.type, ...x.teams.map(t => teamName(t.code))].filter(Boolean).join('، ') })));
         }
         const all = ASSETS[key]().filter(x => x.active || usedBy(key, x.code).length), left = freeAssets(key), found = findAssets(left, typed);
-        const nodes = found.map(x => assetPick(key, x.code));
+        const nodes = found.map(x => poolPick(key, x.code, code => assetPick(key, code)));
         if (typed && !found.length) {
             const placed = findAssets(all, typed);
             nodes.push(...placed.map(x => el('p', { className: 'empty', textContent: `${x.name}: ${usedBy(key, x.code).map(t => teamName(t.code)).join('، ')}` })));
@@ -1113,18 +1161,17 @@
         });
     };
     function fillPool(key, left, total, nodes, empty) {
-        const list = $('list-' + key), top = list.scrollTop;
         $('left-' + key).textContent = `${left} من ${total}`;
-        list.replaceChildren(...nodes.length ? nodes : [el('p', { className: 'empty', textContent: empty })]);
-        list.scrollTop = top;
+        putNodes($('list-' + key), nodes.length ? nodes : [el('p', { className: 'empty', textContent: empty })]);
     }
+    const poolPick = (key, code, make) => reuse(poolNodes, key + ' ' + code, listsVersion + ' ' + day, () => make(code));
     function foundInPool() {
         const words = plain($('pool-search').value).split(' ').filter(Boolean);
         return freeWorkers().filter(w => { const text = plain(`${w.name} ${w.name_en} ${w.code} ${w.job} ${w.driver ? 'سائق' : ''} ${newClass(workDay(w)) ? 'جديد' : ''}`); return words.every(x => text.includes(x)); });
     }
     function renderPools() {
         const free = freeWorkers(), found = foundInPool();
-        fillPool('workers', free.length, free.length + teams.reduce((n, t) => n + t.workers.length, 0), found.map(w => workerPick(w.code)), free.length ? 'لا توجد نتائج.' : 'وُزّع جميع العمال.');
+        fillPool('workers', free.length, free.length + teams.reduce((n, t) => n + t.workers.length, 0), found.map(w => poolPick('workers', w.code, workerPick)), free.length ? 'لا توجد نتائج.' : 'وُزّع جميع العمال.');
         renderAssets();
         const unplaced = new Set(free);
         $('names-workers').replaceChildren(...[...free, ...teams.flatMap(t => t.workers).map(c => workers.get(c)).filter(w => w?.active)].map(w => el('option', { value: shortNames.get(w.code),
@@ -1784,14 +1831,18 @@
     }
     async function open() {
         try {
+            // يُطلب اليوم مع الأدوار في الوقت نفسه، ولا يُعرض إلا بعد التحقق من الدور
+            const date = day || today(), loading = dirty ? null : fetchDay(date);
+            loading?.catch(() => {});
             roles = await call('my_roles');
             if (!roles.includes('manager') && !roles.includes('supervisors_manager')) throw new Error('هذه اللوحة لمدير المشرفين والمدير فقط.');
-            if (!dirty) await loadDay(day || today());
+            if (loading) showDay(date, await loading);
         } catch (e) {
             setSession(null);
             showLogin();
             throw e;
         }
+        say('login-message', '');
         $('login').hidden = true;
         $('board').hidden = $('actions').hidden = false;
         checkTelegram();
@@ -1818,7 +1869,12 @@
     $('to').value = today();
     $('from').value = today().slice(0, 8) + '01';
     if (!connected) { $('login-button').disabled = true; showLogin('اللوحة غير متصلة بقاعدة البيانات بعد.'); }
-    else if (session) run('login-message', open);
+    else if (session) run('login-message', () => {
+        // جلسة محفوظة: لا تُعرض خانات الدخول أثناء التحميل
+        $('login').hidden = true;
+        say('login-message', 'جارٍ تحميل التوزيع...', 'good');
+        return open();
+    });
 </script>
 </body>
 </html>
