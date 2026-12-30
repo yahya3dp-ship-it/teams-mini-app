@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- لوحة توزيع الفرق | الإصدار v3.6 | 2026-12-29 -->
+<!-- لوحة توزيع الفرق | الإصدار v3.8 | 2026-12-30 -->
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
@@ -81,6 +81,11 @@
         dialog .worker { margin-bottom: .4rem; }
         .entry { display: grid; grid-template-columns: 1fr 1fr auto auto; align-items: center; gap: .5rem; margin-bottom: .5rem; }
         .entry.off input { color: #64748b; background: #f1f5f9; }
+        #link-qr canvas { display: block; width: min(100%, 340px); margin: 0 auto; }
+        #link-qr { text-align: center; }
+        .link-row { flex-wrap: wrap; }
+        .link-row > span:first-child { flex: 1 1 200px; }
+        .link-row select { flex: 1 1 200px; width: auto; }
         .hint { margin: .25rem 0 .5rem; font-size: .88rem; color: #475569; }
         .tabs { display: flex; flex-wrap: wrap; gap: .4rem; }
         .tabs button { color: #1e293b; background: #fff; border: 1px solid #94a3b8; }
@@ -202,6 +207,7 @@
     <h1>توزيع فرق العمل اليومي</h1>
     <div class="buttons" id="actions" hidden>
         <button type="button" id="telegram" hidden>تنبيه تيليجرام</button>
+        <button type="button" id="link" hidden>ربط العمال بتيليجرام</button>
         <button type="button" id="manage">السيارات والأجهزة</button>
         <button type="button" id="logout">تسجيل الخروج</button>
     </div>
@@ -284,7 +290,7 @@
             <div class="buttons" id="save-buttons"></div>
         </section>
     </div>
-    <footer>v3.7</footer>
+    <footer>v3.8</footer>
 </main>
 
 <dialog id="free-dialog" aria-labelledby="free-title"><header><h2 id="free-title">العمال المتاحون</h2><button type="button" data-close>إغلاق</button></header><div id="free-list"></div></dialog>
@@ -308,6 +314,15 @@
 <dialog id="telegram-dialog" aria-labelledby="telegram-title"><header><h2 id="telegram-title">تنبيه تيليجرام</h2><button type="button" data-close>إغلاق</button></header>
     <div><p id="telegram-message" class="notice" role="status" hidden></p><p>يسألك البوت كل يوم عمل الساعة 8 صباحًا بتوقيت الرياض: هل الخطة كما هي أم حصل تعديل؟ والتأكيد من الرسالة يعتمد التوزيع نهائيًا. وإن لم تجب بقي التوزيع بلا اعتماد نهائي.</p>
         <div id="telegram-body"></div></div></dialog>
+<dialog id="link-dialog" aria-labelledby="link-title"><header><h2 id="link-title">ربط العمال بتيليجرام</h2><button type="button" data-close>إغلاق</button></header>
+    <div><p id="link-message" class="notice" role="status" hidden></p>
+        <div id="link-qr" hidden></div>
+        <div id="link-main">
+            <p class="hint">اضغط «رمز QR» أمام الاسم، واطلب من صاحبه مسحه بكاميرا جواله ثم الضغط على «ابدأ» (Start) في تيليجرام. ابدأ بالمشرفين، فبعد ربطهم يستطيع كل مشرف ربط عمال فرقه من البوت نفسه.</p>
+            <div class="tabs" id="link-tabs" style="margin-bottom: .75rem;"></div>
+            <div id="link-tools" class="field"><label for="link-search">البحث</label><input type="search" id="link-search" autocomplete="off" placeholder="الاسم أو الرقم الوظيفي"></div>
+            <div id="link-list"></div>
+        </div></div></dialog>
 <dialog id="worker-dialog" class="wide-dialog" aria-labelledby="worker-title"><header><h2 id="worker-title"></h2><button type="button" data-close>إغلاق</button></header><div id="worker-days" class="scroll"></div></dialog>
 
 <script src="supabase-config.js"></script>
@@ -1833,28 +1848,34 @@
     $('manage').onclick = () => { say('manage-message', ''); showManage(); $('manage-dialog').showModal(); };
     document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
 
-    // ===== تنبيه تيليجرام (لحساب مدير المشرفين، بعد تشغيل distribution_telegram_v1.0.sql) =====
+    // ===== تنبيه تيليجرام (لحساب مدير المشرفين، بعد تشغيل distribution_telegram_v1.1.sql) =====
     async function checkTelegram() {
         $('telegram').hidden = true;
+        optional(call('distribution_telegram_workers')).catch(() => null).then(data => { $('link').hidden = !data; });
         if (roles.includes('supervisors_manager')) $('telegram').hidden = await optional(call('distribution_telegram_status')).catch(() => null) === null;
     }
-    async function telegramLink() {
-        await call('distribution_telegram_status'); // تجدد الجلسة إن انتهت قبل استدعاء البوت
+    async function askBot(body) {
+        await call('my_roles'); // تجدد الجلسة إن انتهت قبل استدعاء البوت
         let res;
         try {
-            res = await fetch(SUPABASE_URL + '/functions/v1/distribution-bot', { method: 'POST', body: JSON.stringify({ action: 'link' }),
+            res = await fetch(SUPABASE_URL + '/functions/v1/distribution-bot', { method: 'POST', body: JSON.stringify(body),
                 headers: { apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'application/json' } });
         } catch { throw new Error('تعذر الوصول إلى البوت. تأكد من نشر الدالة distribution-bot ومن اتصال الإنترنت.'); }
         const data = await res.json().catch(() => ({}));
-        if (res.ok && /^https:\/\/t\.me\//.test(data.url)) return data.url;
-        throw new Error({ token: 'لم يُحفظ رمز البوت في Supabase بعد (TELEGRAM_BOT_TOKEN).', used: 'هذا البوت مربوط ببرنامج آخر. أنشئ بوتًا جديدًا للوحة التوزيع واحفظ رمزه في Supabase.', role: 'سؤال الصباح لحساب مدير المشرفين فقط.' }[data.error]
+        if (res.ok) return data;
+        throw new Error(data.message || { token: 'لم يُحفظ رمز البوت في Supabase بعد (TELEGRAM_BOT_TOKEN).', used: 'هذا البوت مربوط ببرنامج آخر. أنشئ بوتًا جديدًا للوحة التوزيع واحفظ رمزه في Supabase.', role: 'سؤال الصباح لحساب مدير المشرفين فقط.' }[data.error]
             || (res.status === 401 ? 'أوقف خيار Verify JWT للدالة distribution-bot في Supabase.' : `لم يستجب البوت (${res.status}). راجع نشر الدالة ورمز البوت.`));
+    }
+    async function botLink(body) {
+        const { url } = await askBot(body);
+        if (!/^https:\/\/t\.me\/\w+\?start=\w+$/.test(url)) throw new Error('لم يُنشئ البوت رابطًا. تأكد من نشر الإصدار v1.1 من الدالة distribution-bot.');
+        return url;
     }
     async function showTelegram() {
         const linked = await call('distribution_telegram_status');
         $('telegram-body').replaceChildren(el('p', {}, el('strong', { textContent: linked ? 'حسابك مربوط بتيليجرام.' : 'حسابك غير مربوط بعد.' })),
             el('div', { className: 'buttons' }, el('button', { type: 'button', textContent: linked ? 'الربط بحساب تيليجرام آخر' : 'إنشاء رابط الربط', onclick: () => run('telegram-message', async () => {
-                const href = await telegramLink();
+                const href = await botLink({ action: 'link' });
                 $('telegram-body').replaceChildren(el('p', { textContent: 'افتح الرابط من حسابك في تيليجرام ثم اضغط «ابدأ» (Start). يصلح الرابط مرة واحدة لمدة 15 دقيقة، فلا ترسله إلى أحد.' }),
                     el('p', {}, el('a', { href, target: '_blank', rel: 'noopener noreferrer', textContent: 'فتح البوت في تيليجرام' })),
                     el('button', { type: 'button', className: 'plain', textContent: 'تحقق من الربط', onclick: () => run('telegram-message', showTelegram) }));
@@ -1867,6 +1888,118 @@
         say('telegram-message', '');
         await showTelegram();
         $('telegram-dialog').showModal();
+    });
+
+    // ===== ربط المشرفين والمدخلين والعمال =====
+    const LINK_TABS = [['supervisor', 'المشرفون'], ['entry', 'المدخلون'], ['worker', 'العمال'], ['unlinked', 'حسابات غير مربوطة']];
+    const VIA = { link: 'بالرمز', phone: 'برقم الجوال', manager: 'من هذه القائمة' };
+    const WHY = { ask: 'لم يؤكد اسمه بعد', none: 'رقمه غير مسجل لأي عامل', many: 'رقمه مسجل لأكثر من عامل', taken: 'صاحب الرقم مربوط بحساب آخر', denied: 'قال إنه ليس العامل المعروض' };
+    let links = { workers: [], unlinked: [] }, linkTab = 'supervisor', qrTimer = 0;
+    const loadLinks = async () => { links = await call('distribution_telegram_workers'); };
+    const linkRun = action => run('link-message', async () => {
+        try { await action(); } catch (e) { $('link-dialog').scrollTo(0, 0); throw e; }
+    });
+    const byNeed = (a, b) => !!a.linked_at - !!b.linked_at;
+    function renderLinks() {
+        const inTab = id => links.workers.filter(w => w.group === id);
+        $('link-tabs').replaceChildren(...LINK_TABS.map(([id, title]) => {
+            const list = inTab(id), button = el('button', { type: 'button', textContent: id === 'unlinked' ? `${title} (${links.unlinked.length})` : `${title} (${list.filter(w => w.linked_at).length} من ${list.length})`,
+                onclick: () => { linkTab = id; $('link-search').value = ''; renderLinks(); } });
+            button.setAttribute('aria-pressed', id === linkTab);
+            return button;
+        }));
+        $('link-tools').hidden = linkTab === 'unlinked';
+        $('link-list').replaceChildren(...linkTab === 'unlinked' ? unlinkedRows() : linkRows(inTab(linkTab)));
+    }
+    function linkRows(list) {
+        const words = $('link-search').value.trim().toLowerCase();
+        const shown = list.filter(w => !words || `${w.name} ${w.name_en} ${w.code}`.toLowerCase().includes(words)).sort(byNeed);
+        if (!shown.length) return [el('p', { className: 'empty', textContent: words ? 'لا توجد نتائج.' : 'لا يوجد أحد في هذه القائمة.' })];
+        return shown.map(w => {
+            const undo = el('button', { type: 'button', className: 'small plain', textContent: 'إلغاء الربط', onclick: () => {
+                if (undo.dataset.sure) return linkRun(async () => {
+                    await call('distribution_telegram_worker_unlink', { p_worker: w.code });
+                    await loadLinks();
+                    renderLinks();
+                    say('link-message', `أُلغي ربط: ${w.name}.`, 'good');
+                });
+                undo.dataset.sure = '1';
+                undo.textContent = 'اضغط مرة أخرى للتأكيد';
+            } });
+            return el('div', { className: 'worker link-row' }, el('span', { textContent: w.name }, el('small', {}, el('span', { className: 'code', textContent: w.code }), w.linked_at ? ` — رُبط ${VIA[w.via]}` : '')),
+                ...w.linked_at ? [el('span', { className: 'tag', textContent: 'مربوط' }), undo]
+                    : [el('button', { type: 'button', className: 'small', textContent: 'رمز QR', onclick: () => linkRun(() => showQr(w)) })]);
+        });
+    }
+    function unlinkedRows() {
+        const free = links.workers.filter(w => !w.linked_at);
+        const again = el('button', { type: 'button', className: 'plain', textContent: 'تحديث القائمة', onclick: () => linkRun(async () => { await loadLinks(); renderLinks(); }) });
+        return [el('p', { className: 'hint', textContent: 'أشخاص شاركوا رقم جوالهم مع البوت ولم يُعرف صاحب الحساب. تأكد من الشخص قبل اختياره، فالاسم الظاهر هنا يكتبه صاحب الحساب بنفسه.' }), again,
+            ...links.unlinked.length ? links.unlinked.map(u => {
+                const near = free.filter(w => u.near.includes(w.code)), option = w => el('option', { value: w.code, textContent: `${w.name} (${w.code})` });
+                const pick = el('select', {}, el('option', { value: '', textContent: 'اختر العامل' }), near.length ? el('optgroup', { label: 'لهم الرقم نفسه' }, ...near.map(option)) : null,
+                    el('optgroup', { label: 'كل من لم يُربط' }, ...free.filter(w => !near.includes(w)).map(option)));
+                pick.setAttribute('aria-label', 'صاحب الحساب');
+                return el('div', { className: 'worker link-row', style: 'margin-top: .5rem;' },
+                    el('span', {}, el('bdi', { textContent: u.name || 'بلا اسم' }), el('small', {}, u.username ? el('bdi', { textContent: '@' + u.username }) : null, u.username ? '، ' : null, u.phone_end ? 'جوال ينتهي بـ ' : null, u.phone_end ? el('span', { className: 'code', textContent: u.phone_end }) : null, u.phone_end ? '، ' : null, WHY[u.reason])), pick,
+                    el('button', { type: 'button', className: 'small', textContent: 'ربط', onclick: () => linkRun(async () => {
+                        if (!pick.value) throw new Error('اختر العامل أولًا.');
+                        const name = free.find(w => w.code === pick.value).name, { told } = await askBot({ action: 'assign', chat: u.chat, worker: pick.value });
+                        await loadLinks();
+                        renderLinks();
+                        say('link-message', `رُبط الحساب بالعامل: ${name}.` + (told ? ' ووصلته رسالة بذلك.' : ' وتعذر إرسال رسالة إليه.'), 'good');
+                    }) }),
+                    el('button', { type: 'button', className: 'small plain', textContent: 'تجاهل', onclick: () => linkRun(async () => { await call('distribution_telegram_dismiss', { p_chat: u.chat }); await loadLinks(); renderLinks(); }) }));
+            }) : [el('p', { className: 'empty', textContent: 'لا توجد حسابات بانتظار الربط.' })]];
+    }
+    let qrScript;
+    const loadQr = () => qrScript ??= new Promise((done, fail) => document.head.append(el('script', { src: 'assets/qr.js', onload: done, onerror: () => { qrScript = null; fail(new Error('تعذر تحميل رسم الرمز. تحقق من الإنترنت.')); } })));
+    function closeQr() {
+        clearTimeout(qrTimer);
+        qrTimer = 0;
+        $('link-qr').hidden = true;
+        $('link-main').hidden = false;
+    }
+    async function showQr(w) {
+        await loadQr();
+        const url = await botLink({ action: 'worker_link', worker: w.code });
+        closeQr();
+        const canvas = el('canvas'), state = el('p', { textContent: 'بانتظار المسح...' }), copy = el('button', { type: 'button', className: 'plain', textContent: 'نسخ الرابط', onclick: () =>
+            navigator.clipboard.writeText(url).then(() => { copy.textContent = 'نُسخ الرابط'; }, () => say('link-message', 'تعذر النسخ من هذا المتصفح.')) });
+        const next = () => links.workers.filter(x => x.group === w.group && !x.linked_at && x.code !== w.code)[0];
+        const buttons = el('div', { className: 'buttons', style: 'justify-content: center;' }, copy, el('button', { type: 'button', className: 'plain', textContent: 'رجوع إلى القائمة', onclick: () => { closeQr(); renderLinks(); } }));
+        drawQr(canvas, url);
+        state.setAttribute('role', 'status');
+        $('link-qr').replaceChildren(el('h3', {}, w.name + ' ', el('span', { className: 'code', textContent: `(${w.code})` })), canvas, state,
+            el('p', { className: 'hint', textContent: 'الرمز لهذا الشخص وحده، ويصلح مرة واحدة لمدة 24 ساعة، وإنشاء رمز جديد له يلغي هذا الرمز. إن نسخت الرابط فأرسله إليه هو فقط.' }), buttons);
+        $('link-qr').hidden = false;
+        $('link-main').hidden = true;
+        $('link-dialog').scrollTo(0, 0);
+        // تُراجع الحالة تلقائيًا مدة خمس دقائق، فيظهر الربط دون ضغط أي زر
+        let left = 75;
+        const check = async () => {
+            const mine = qrTimer;
+            await loadLinks().catch(() => {});
+            if (mine !== qrTimer || !$('link-dialog').open) return;
+            if (links.workers.find(x => x.code === w.code)?.linked_at) {
+                state.className = 'notice good';
+                state.textContent = `تم ربط: ${w.name}.`;
+                canvas.hidden = copy.hidden = true;
+                const other = next();
+                if (other) buttons.prepend(el('button', { type: 'button', textContent: `التالي: ${other.name}`, onclick: () => linkRun(() => showQr(other)) }));
+            } else if (--left) qrTimer = setTimeout(check, 4000);
+            else state.textContent = 'توقفت المتابعة التلقائية. ارجع إلى القائمة لمعرفة الحالة.';
+        };
+        qrTimer = setTimeout(check, 4000);
+    }
+    $('link-search').oninput = renderLinks;
+    $('link-dialog').addEventListener('close', closeQr);
+    $('link').onclick = () => run('message', async () => {
+        say('link-message', '');
+        await loadLinks();
+        closeQr();
+        renderLinks();
+        $('link-dialog').showModal();
     });
 
     // ===== البداية =====
