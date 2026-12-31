@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<!-- رمز ربط العامل بتيليجرام | الإصدار v1.0 | 2026-12-30 -->
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <meta name="referrer" content="no-referrer">
+    <!-- لا تتصل الصفحة بأي خادم: الرمز يأتي بعد # في الرابط ويبقى في جهاز المشرف -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; base-uri 'none'; form-action 'none'">
+    <title>رمز الربط بتيليجرام</title>
+    <style>
+        @font-face { font-family: 'Cairo'; src: url('fonts/cairo-latin.woff2') format('woff2'); font-weight: 400 800; font-display: swap; unicode-range: U+0020-007E, U+00A0; }
+        @font-face { font-family: 'Cairo'; src: url('fonts/cairo-arabic.woff2') format('woff2'); font-weight: 400 800; font-display: swap; unicode-range: U+060C, U+061B, U+061F, U+0621-063A, U+0640-0655, U+0660-066C, U+200C-200F; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: 'Cairo', Tahoma, sans-serif; line-height: 1.7; color: #0f172a; background: #f1f5f9; }
+        header { padding: .9rem 1rem; color: #fff; text-align: center; background: #214165; border-bottom: 4px solid #4e8866; }
+        h1 { margin: 0; font-size: 1.25rem; }
+        main { width: min(440px, calc(100% - 1.5rem)); margin: 1rem auto; padding: 1rem; text-align: center; background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; }
+        canvas { display: block; width: min(100%, 340px); margin: 0 auto; }
+        ol { margin: 1rem 0; padding-inline-start: 1.5rem; text-align: right; font-weight: 600; }
+        p { margin: .5rem 0; font-size: .92rem; color: #475569; }
+        footer { text-align: center; font-size: .75rem; color: #64748b; }
+        [hidden] { display: none; }
+    </style>
+</head>
+<body>
+<header><h1>رمز الربط بتيليجرام</h1></header>
+<main>
+    <div id="ready" hidden>
+        <canvas id="code" role="img" aria-label="رمز QR لربط حساب العامل"></canvas>
+        <ol><li>اطلب من العامل فتح كاميرا جواله وتوجيهها إلى الرمز.</li><li>يفتح تيليجرام على جواله، فيضغط «ابدأ» (Start).</li><li>يتأكد من ظهور اسمه ورقمه الوظيفي.</li></ol>
+        <p>الرمز لعامل واحد ويصلح مرة واحدة لمدة 24 ساعة..</p>
+    </div>
+    <p id="broken" hidden>الرابط غير مكتمل. ارجع إلى البوت واختر العامل مرة أخرى.</p>
+</main>
+<footer>v1.0</footer>
+<script src="assets/qr.js"></script>
+<script>
+    function show() {
+        // اسم البوت ثم رمز الربط. لا يُقبل أي شكل آخر، فلا تعرض الصفحة رابطًا إلى مكان غير تيليجرام
+        const [, bot, code] = /^#(\w{5,32})\.(w[0-9a-f]{32})$/.exec(location.hash) ?? [];
+        document.getElementById('ready').hidden = !code;
+        document.getElementById('broken').hidden = !!code;
+        if (code) drawQr(document.getElementById('code'), `https://t.me/${bot}?start=${code}`);
+    }
+    window.addEventListener('hashchange', show);
+    show();
+</script>
+</body>
+</html>
