@@ -332,8 +332,15 @@ end $$;
 
 create or replace function public.distribution_telegram_dismiss(p_chat text) returns void
 language plpgsql security definer set search_path = '' as $$
+declare
+  v_can boolean;
 begin
   perform private.require_distribution();
+  -- دور «مدير اطلاع وتعديل» لا يحذف أي سجل (staff_editor_v1.0.sql إن شُغّل). أما إلغاء الربط فتعديل يمكن إعادته
+  if to_regprocedure('public.can_delete()') is not null then
+    execute 'select public.can_delete()' into v_can;
+    if not v_can then raise exception 'صلاحية هذا الحساب هي الاطلاع والتعديل دون الحذف. لم يتغيّر شيء.' using errcode = '42501'; end if;
+  end if;
   delete from private.telegram_unlinked u where u.chat_id::text = p_chat;
 end $$;
 
