@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- لوحة توزيع الفرق | الإصدار v3.8 | 2026-12-30 -->
+<!-- لوحة توزيع الفرق | الإصدار v3.10 | 2026-12-31 -->
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
@@ -172,7 +172,7 @@
         .bench td input.notes { margin-top: .3rem; min-height: 38px; font-size: .85rem; }
         .columns { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .6rem; }
         .columns small { display: block; overflow: hidden; color: #475569; text-overflow: ellipsis; white-space: nowrap; }
-        #import-body details { margin: 1rem 0; }
+        #import-body details, #stock-import-body details { margin: 1rem 0; }
         #import-body input[type=checkbox] { width: 24px; min-width: 24px; min-height: 24px; }
         .import-buttons { position: sticky; bottom: 0; padding: .6rem 0; background: #fff; }
         .put { display: none; }
@@ -187,6 +187,19 @@
             .bench > #teams-side { order: 3; grid-column: 1 / -1; }
             .pool { position: static; max-height: 45vh; }
         }
+        /* المخزون */
+        .stats.four { grid-template-columns: repeat(4, 1fr); }
+        .stats .alert strong { color: #b45309; }
+        .tag.low { color: #713f12; background: #fde68a; }
+        .tag.out { color: #991b1b; background: #fee2e2; }
+        .minus { font-weight: 700; color: #b91c1c; }
+        #stock-body td input { min-width: 84px; max-width: 150px; }
+        #stock-body td input.name { min-width: 180px; max-width: none; }
+        #stock-body td input.changed { background: #fef9c3; border-color: #ca8a04; }
+        #stock-body tbody tr:hover > td { background: #f8fafc; }
+        #stock-actions { position: sticky; bottom: 0; padding: .75rem 0; background: #fff; }
+        .stock-tools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; margin: 1rem 0; }
+        .stock-tools > div:not(.buttons) { width: 220px; }
         .wide-dialog { width: min(1150px, calc(100vw - 1.5rem)); }
         footer { padding: 1rem; text-align: center; font-size: .75rem; color: #64748b; }
         [hidden] { display: none !important; }
@@ -194,6 +207,8 @@
             .stats { gap: .4rem; }
             .stats > * { padding: .5rem; font-size: .78rem; }
             .stats strong { font-size: 1.4rem; }
+            .stats.four { grid-template-columns: 1fr 1fr; }
+            .stock-tools > div:not(.buttons) { width: 100%; }
             .controls > div:not(.buttons) { width: 100%; }
             .buttons, .buttons button { flex: 1 1 auto; }
             nav button { padding: .4rem; font-size: .88rem; }
@@ -284,13 +299,25 @@
             <div id="report" class="scroll"></div>
             <div id="change-report" class="scroll"></div>
         </section>
+        <div id="page-stock" hidden>
+            <section class="card controls">
+                <div><label for="stock-from">من</label><input type="date" id="stock-from"></div>
+                <div><label for="stock-to">إلى</label><input type="date" id="stock-to"></div>
+                <div class="buttons"><button type="button" id="stock-show">عرض</button><button type="button" class="plain" id="stock-import">استيراد من Excel</button></div>
+            </section>
+            <p id="stock-message" class="notice" role="status" hidden></p>
+            <div id="stock-loaded" hidden>
+                <section class="stats four" id="stock-stats"></section>
+                <section class="card panel"><div class="tabs" id="stock-tabs"></div><div id="stock-body"></div></section>
+            </div>
+        </div>
         <section id="savebar" class="card">
             <p id="message" class="notice" role="status" hidden></p>
             <span id="state"></span>
             <div class="buttons" id="save-buttons"></div>
         </section>
     </div>
-    <footer>v3.8</footer>
+    <footer>v3.10</footer>
 </main>
 
 <dialog id="free-dialog" aria-labelledby="free-title"><header><h2 id="free-title">العمال المتاحون</h2><button type="button" data-close>إغلاق</button></header><div id="free-list"></div></dialog>
@@ -304,6 +331,15 @@
             <button type="button" id="import-read">قراءة الجدول</button>
         </div>
         <div id="import-body"></div></div></dialog>
+<dialog id="stock-dialog" class="wide-dialog" aria-labelledby="stock-title"><header><h2 id="stock-title">استيراد الأصناف والمخزون من Excel</h2><button type="button" data-close>إغلاق</button></header>
+    <div><p id="stock-import-message" class="notice" role="status" hidden></p>
+        <div id="stock-import-start">
+            <p class="hint">يُقرأ جدول الأصناف وحدها، أو الجدول الذي فيه سطر لكل صنف ومعه ما يوجد من: النوع والوحدة والتاريخ والفرقة أو المشرف والرصيد والوارد ومصدره والمصروف والمستهلك والرجيع. ولا يُحفظ شيء قبل مراجعتك.</p>
+            <div class="field"><label for="stock-file">ملف المخزون (xlsx أو csv)</label><input type="file" id="stock-file" accept=".xlsx,.xlsm,.csv,.txt,.tsv"></div>
+            <div class="field"><label for="stock-text">أو انسخ الجدول من Excel مع عناوينه والصقه هنا</label><textarea id="stock-text" rows="6"></textarea></div>
+            <button type="button" id="stock-read">قراءة الجدول</button>
+        </div>
+        <div id="stock-import-body"></div></div></dialog>
 <dialog id="start-dialog" aria-labelledby="start-title"><header><h2 id="start-title">تاريخ المباشرة</h2><button type="button" data-close>إغلاق</button></header>
     <form id="start-form" style="padding: 1rem;"><p class="notice" id="start-message" role="status" hidden></p><p id="start-names"></p>
         <div class="field"><label for="start-date">تاريخ المباشرة</label><input type="date" id="start-date"></div>
@@ -477,7 +513,7 @@
         render();
     }
     const discard = () => !dirty || confirm('لديك تعديلات لم تُحفظ في هذا اليوم. هل تريد تركها؟');
-    addEventListener('beforeunload', e => { if (dirty) e.preventDefault(); });
+    addEventListener('beforeunload', e => { if (dirty || stockChanges.size) e.preventDefault(); });
 
     // ===== الرسم =====
     // يوم العامل منذ مباشرته، محسوبًا إلى اليوم المعروض: 1 = أول يوم
@@ -513,9 +549,9 @@
     }
 
     function render() {
-        toggles('pages', [['teams', 'التوزيع'], ['report', 'التقارير']], page, v => { page = v; say('message', ''); render(); });
-        for (const p of ['teams', 'report']) $('page-' + p).hidden = p !== page;
-        $('day-controls').hidden = $('savebar').hidden = page === 'report';
+        toggles('pages', [['teams', 'التوزيع'], ['stock', 'المخزون'], ['report', 'التقارير']], page, v => { page = v; say('message', ''); render(); if (v === 'stock' && !stock) stockRun(loadStock); });
+        for (const p of ['teams', 'stock', 'report']) $('page-' + p).hidden = p !== page;
+        $('day-controls').hidden = $('savebar').hidden = page !== 'teams';
         if (page === 'teams') renderBoard();
         renderState();
     }
@@ -1732,6 +1768,14 @@
                 + (moved ? ` فرق نُقلت إلى مكتب مشرفها: ${moved}.` : '') + ' راجع التوزيع ثم احفظه أو اعتمده.', 'good');
         });
     }
+    async function readFile(file) {
+        if (file.size > 15e6) throw new Error('حجم الملف أكبر من 15 ميغابايت. انسخ الجدول المطلوب وحده والصقه.');
+        const buffer = await file.arrayBuffer();
+        if (!/\.(csv|txt|tsv)$/i.test(file.name)) return readWorkbook(buffer);
+        let text = new TextDecoder().decode(buffer);
+        if (text.includes('\ufffd')) text = new TextDecoder('windows-1256').decode(buffer);
+        return [{ name: file.name, rows: readText(text) }].filter(s => s.rows.length);
+    }
     const importRun = action => run('import-message', async () => {
         try { await action(); } catch (e) { $('import-dialog').scrollTo(0, 0); throw e; }
     });
@@ -1739,15 +1783,7 @@
     $('import-file').onchange = e => {
         const file = e.target.files[0];
         e.target.value = '';
-        if (file) importRun(async () => {
-            if (file.size > 15e6) throw new Error('حجم الملف أكبر من 15 ميغابايت. انسخ جدول اليوم وحده والصقه.');
-            const buffer = await file.arrayBuffer();
-            if (/\.(csv|txt|tsv)$/i.test(file.name)) {
-                let text = new TextDecoder().decode(buffer);
-                if (text.includes('\ufffd')) text = new TextDecoder('windows-1256').decode(buffer);
-                openSheets([{ name: file.name, rows: readText(text) }].filter(s => s.rows.length));
-            } else openSheets(await readWorkbook(buffer));
-        });
+        if (file) importRun(async () => openSheets(await readFile(file)));
     };
     $('import-read').onclick = () => importRun(async () => openSheets([{ name: '', rows: readText($('import-text').value) }].filter(s => s.rows.length)));
 
@@ -1802,6 +1838,399 @@
         el('a', { href: url, download: `تقرير العمال ${$('from').value} - ${$('to').value}.csv` }).click();
         setTimeout(() => URL.revokeObjectURL(url), 10000);
     };
+
+    // ===== المخزون (بعد تشغيل stock_v1.0.sql) =====
+    // كمية واحدة لكل يوم وفرقة وصنف ونوع، فإعادة الإدخال أو الاستيراد تصحح الكمية ولا تجمعها
+    let stock = null, stockTab = 'balance', stockDate = today(), stockPlace = '', stockFrom = '', stockTo = '', stockSearch = '';
+    const stockChanges = new Map(); // ما كُتب ولم يُحفظ: { 'الجهة|الآخذ|الصنف|النوع': النص }
+    const STOCK_TABS = [['balance', 'الأرصدة'], ['teams', 'مع الفرق والمشرفين'], ['scrap', 'الرجيع (السكراب)'], ['review', 'الفروق والتقارير الناقصة'], ['entry', 'الإدخال اليومي'], ['items', 'الأصناف']];
+    const ITEM_TYPES = [['', 'غير محدد'], ['tool', 'أداة مستهلكة'], ['material', 'مادة بلا رجيع'], ['returnable', 'مادة لها رجيع']];
+    const typeText = type => ITEM_TYPES.find(t => t[0] === type)[1];
+    const STORE_KINDS = [['bought', 'الوارد (مشترى)'], ['company', 'الوارد (من شركة الكهرباء)'], ['count', 'الجرد (الرصيد الفعلي)'], ['scrap', 'رجيع استُلم دون فرقة'], ['scrap_out', 'رجيع سُلّم لشركة الكهرباء']];
+    const TEAM_KINDS = [['issued', 'المصروف'], ['used_report', 'المستهلك (التقرير اليدوي)'], ['used_device', 'المستهلك (بلاغات الجهاز)'], ['returned', 'جديد أُعيد للمستودع'], ['scrap', 'الرجيع المستلم']];
+    const TRANSFER_KINDS = [['transfer', 'الكمية المناولة']];
+    const KIND_NAMES = Object.fromEntries([...STORE_KINDS, ...TEAM_KINDS, ...TRANSFER_KINDS]);
+    // المواد وحدها تظهر في التقارير، والرجيع لما له رجيع فقط، والمشرف يحمل الفائض ولا يبلّغ عن استهلاك
+    const kindFits = (kind, item, holder) => !(item.type === 'tool' && ['used_report', 'used_device', 'transfer'].includes(kind)) && !(kind.startsWith('scrap') && item.type !== 'returnable')
+        && !(['used_report', 'used_device', 'scrap'].includes(kind) && holder && !isTeam(holder));
+    const isTeam = code => /^T\d{2,3}$/.test(code);
+    const holderName = code => isTeam(code) ? teamName(code) : 'المشرف ' + (supervisors.find(s => s.code === code)?.name || code);
+    // المكتب في يوم التوزيع المعروض، ليُعرف من هو قريب
+    const holderArea = code => { const id = isTeam(code) ? teams.find(t => t.code === code)?.area_id : areaOf[code]; return id ? areaName(id) : ''; };
+    const stockRun = action => run('stock-message', action);
+    const leaveStock = () => {
+        if (!stockChanges.size) return true;
+        if (!confirm('لديك كميات لم تُحفظ في المخزون. هل تريد تركها؟')) return false;
+        stockChanges.clear();
+        return true;
+    };
+    const qtyText = n => new Intl.NumberFormat('en', { maximumFractionDigits: 3 }).format(n);
+    const qtyCell = n => el('td', { className: n < 0 ? 'minus' : '' }, el('span', { className: 'code', textContent: qtyText(n) }));
+    // يقبل الأرقام العربية والفاصلة العشرية. الفارغ = null، وما ليس كمية = NaN
+    function readQty(text) {
+        const t = plain(String(text)).replace(/٫/g, '.').replace(/٬/g, ',');
+        if (!t) return null;
+        const n = /^\d{1,3}(,\d{3})+(\.\d+)?$/.test(t) ? t.replace(/,/g, '') : t.replace(',', '.');
+        return /^\d*\.?\d+(e[+-]?\d+)?$|^\d+\.$/.test(n) ? Math.round(Number(n) * 1000) / 1000 : NaN;
+    }
+    const itemOf = code => stock.items.find(i => i.code === code);
+    const itemText = code => { const i = itemOf(code); return i.name + (i.unit ? ` (${i.unit})` : ''); };
+
+    async function loadStock() {
+        try {
+            stock = await call('stock_load', { p_from: $('stock-from').value || null, p_to: $('stock-to').value || null, p_day: stockDate });
+        } catch (e) {
+            throw e.missing ? new Error('شاشة المخزون تنتظر تشغيل ملف قاعدة البيانات stock_v1.0.sql.') : e;
+        }
+        if (!stock.items.length) stockTab = 'items';
+        renderStock();
+    }
+    async function saveStock(items, entries, done) {
+        await call('stock_save', { p_items: items, p_entries: entries });
+        stockChanges.clear();
+        await loadStock();
+        say('stock-message', done, 'good');
+        $('stock-message').scrollIntoView({ block: 'nearest' });
+    }
+    function itemState(i) {
+        if (i.balance < 0) return ['out', 'أقل من الصفر، راجع الإدخال', 0];
+        if (i.balance === 0 && i.counted_on) return ['out', 'نفد', 0];
+        if (i.min !== null && i.balance <= i.min) return ['low', 'يحتاج إلى طلب', 1];
+        if (!i.counted_on) return ['low', 'لم يُسجَّل له جرد', 2];
+        return ['', 'متوفر', 3];
+    }
+    function renderStock() {
+        const active = stock.items.filter(i => i.active), need = active.filter(i => itemState(i)[2] < 2).length;
+        const card = (n, text, tab, warn) => el('button', { type: 'button', className: 'card' + (warn && n ? ' alert' : ''), onclick: () => openStockTab(tab) }, el('strong', { textContent: n }), text);
+        $('stock-stats').replaceChildren(card(need, 'أصناف نفدت أو بلغت الحد الأدنى', 'balance', true), card(qtyText(stock.items.reduce((n, i) => n + Math.max(i.scrap_balance, 0), 0)), 'قطع رجيع لم تُسلَّم لشركة الكهرباء', 'scrap'),
+            card(stock.differences.length, 'فروق بين التقرير والجهاز', 'review', true), card(stock.missing.length, 'تقارير يدوية ناقصة', 'review', true));
+        toggles('stock-tabs', STOCK_TABS, stockTab, openStockTab);
+        $('stock-body').replaceChildren(...{ balance: stockBalance, teams: stockTeams, scrap: stockScrap, review: stockReview, entry: stockEntry, items: stockItems }[stockTab]());
+        $('stock-loaded').hidden = false;
+    }
+    function openStockTab(tab) {
+        if (tab !== stockTab && !leaveStock()) return;
+        stockTab = tab;
+        stockSearch = '';
+        say('stock-message', '');
+        renderStock();
+    }
+    const nothingYet = textContent => el('p', { className: 'empty', textContent });
+    const scrolled = (...content) => el('div', { className: 'scroll' }, ...content);
+    // خانة بحث تعيد رسم القائمة وحدها، فلا تفقد التركيز أثناء الكتابة
+    function searched(placeholder, draw) {
+        const list = el('div'), input = el('input', { type: 'search', placeholder, value: stockSearch, autocomplete: 'off', oninput: () => { stockSearch = input.value; show(); } });
+        const show = () => { const words = plain(stockSearch).split(' ').filter(Boolean); list.replaceChildren(draw(text => words.every(w => plain(text).includes(w)))); };
+        input.setAttribute('aria-label', placeholder);
+        show();
+        return [el('div', { className: 'stock-tools' }, el('div', {}, input)), list];
+    }
+
+    function stockBalance() {
+        const list = stock.items.filter(i => i.active || i.balance || i.held).map(i => ({ ...i, state: itemState(i) })).sort((a, b) => a.state[2] - b.state[2]);
+        if (!list.length) return [nothingYet('لا توجد أصناف بعد. أضفها من «الأصناف»، أو استورد جدول المستودع من Excel.')];
+        return [...searched('البحث عن صنف أو نوع', match => {
+            const shown = list.filter(i => match(i.name + ' ' + typeText(i.type)));
+            return shown.length ? scrolled(table(['الصنف', 'في المستودع', 'مع الفرق', 'الحد الأدنى', 'الحالة', 'يكفي نحو', 'آخر جرد', 'وارد مشترى', 'وارد الكهرباء', 'المصروف', 'المستهلك', 'الرجيع'], shown.map(i => [
+                el('td', { style: 'min-width: 170px' }, el('strong', { textContent: i.name }), el('small', { style: 'display: block', textContent: [i.unit, typeText(i.type), i.active ? '' : 'موقوف'].filter(Boolean).join(' · ') })), qtyCell(i.balance), i.type === 'tool' ? '' : qtyCell(i.held), i.min === null ? '' : qtyText(i.min),
+                el('td', {}, el('span', { className: 'tag ' + i.state[0], textContent: i.state[1] })), i.days === null ? '' : count(i.days, 'يوم عمل واحد', 'يومي عمل', 'أيام عمل', 'يوم عمل', 'أقل من يوم'),
+                el('td', { style: 'white-space: nowrap' }, i.counted_on || ''), qtyCell(i.bought), qtyCell(i.company), qtyCell(i.issued), qtyCell(i.used), i.type === 'returnable' || i.scrap ? qtyCell(i.scrap) : '']))) : nothingYet('لا يوجد صنف بهذا الاسم.');
+        }), el('p', { className: 'hint', textContent: 'رصيد المستودع = آخر جرد + الوارد − المصروف + ما أُعيد إليه من الجديد. والحركات في الجدول للمدة المختارة، أما الرصيد وما مع الفرق فحتى الآن. ومدة الكفاية من معدل الصرف في آخر 30 يومًا. والأدوات المستهلكة تُعد مستهلكة عند صرفها، والرجيع لا يدخل في رصيد الجديد.' })];
+    }
+    function stockTeams() {
+        if (!stock.holders.length) return [nothingYet('لا توجد كميات مسجلة للفرق أو المشرفين في هذه المدة.')];
+        return [el('p', { className: 'hint', style: 'margin-top: 1rem', textContent: 'ابحث باسم الصنف لتعرف من معه فائض منه قريبًا من الفرقة المحتاجة. ووجود فائض مع الفرقة طبيعي ولا يُعد فرقًا.' }), ...searched('البحث عن صنف أو فرقة أو مشرف أو مكتب', match => {
+            const shown = stock.holders.filter(h => match([holderName(h.holder), holderArea(h.holder), itemOf(h.item).name].join(' '))).sort((a, b) => stockSearch.trim() ? b.held - a.held : 0);
+            return shown.length ? scrolled(table(['الجهة', 'المكتب', 'الصنف', 'معها الآن', 'المصروف', 'المستهلك (التقرير)', 'المستهلك (الجهاز)', 'أُعيد للمستودع', 'المناولة'], shown.map(h =>
+                [holderName(h.holder), holderArea(h.holder), itemText(h.item), itemOf(h.item).type === 'tool' ? '' : qtyCell(h.held), qtyCell(h.issued), qtyCell(h.report), qtyCell(h.device), qtyCell(h.returned),
+                    el('td', {}, el('span', { className: 'code', textContent: (h.moved > 0 ? '+' : '') + qtyText(h.moved) }))]))) : nothingYet('لا توجد نتائج.');
+        }), el('p', { className: 'hint', textContent: 'ما مع الجهة = المصروف لها − المستهلك − المُعاد + ما أخذته من غيرها − ما أعطته، منذ أول تسجيل. والمستهلك من التقرير اليدوي، وإن لم يُسجَّل تقرير اليوم فمن بلاغات الجهاز. والرقم الأحمر يعني غالبًا أن الفرقة أخذت من غيرها ولم تُسجَّل المناولة. والحساب على رقم الفرقة وإن تغيّر عمالها.' })];
+    }
+    function stockScrap() {
+        const list = stock.items.filter(i => i.type === 'returnable' && i.active || i.scrap_balance || i.scrap || i.scrap_out);
+        if (!list.length) return [nothingYet('لا توجد أصناف لها رجيع. حدد نوع الصنف «مادة لها رجيع» من «الأصناف».')];
+        return [el('h3', { textContent: 'الرجيع في المستودع' }), el('p', { className: 'hint', textContent: 'الرجيع سكراب يُعاد إلى شركة الكهرباء، ورصيده مستقل عن رصيد الجديد: المستلم − المُسلَّم للشركة. والمستلم والمُسلَّم في الجدول للمدة المختارة.' }),
+            scrolled(table(['الصنف', 'في المستودع الآن', 'المستلم', 'سُلّم لشركة الكهرباء', 'آخر تسليم'], list.sort((a, b) => b.scrap_balance - a.scrap_balance).map(i => [itemText(i.code), qtyCell(i.scrap_balance), qtyCell(i.scrap), qtyCell(i.scrap_out), i.scrap_last || 'لم يُسلَّم بعد']))),
+            el('div', { className: 'buttons', style: 'margin-top: .75rem' }, el('button', { type: 'button', textContent: 'تسجيل تسليم لشركة الكهرباء', onclick: () => stockRun(async () => { stockDate = today(); stockPlace = ''; stockTab = 'entry'; await loadStock(); }) })),
+            el('h3', { textContent: `رجيع الفرق الذي لا يطابق المستهلك (${stock.scrap.length})` }),
+            el('p', { className: 'hint', textContent: 'المتوقع قطعة قديمة مقابل كل قطعة رُكّبت من المواد التي لها رجيع، منذ أول تسجيل. والتركيب الجديد لا رجيع له، فقد يكون المتبقي صحيحًا.' }),
+            stock.scrap.length ? scrolled(table(['الفرقة', 'الصنف', 'المستهلك', 'الرجيع المستلم', 'المتبقي'], stock.scrap.map(x => [holderName(x.holder), itemText(x.item), qtyText(x.due), qtyText(x.received), qtyCell(x.due - x.received)])))
+                : nothingYet('كل الرجيع مطابق للمستهلك.')];
+    }
+    function stockReview() {
+        const who = code => supervisors.find(s => s.code === code)?.name || '';
+        const fill = (date, holder) => el('td', {}, el('button', { type: 'button', className: 'link', textContent: 'فتح الإدخال', onclick: () => stockRun(async () => { stockDate = date; stockPlace = holder; stockTab = 'entry'; await loadStock(); }) }));
+        return [el('h3', { textContent: `فروق بين التقرير اليدوي وبلاغات الجهاز (${stock.differences.length})` }),
+            stock.differences.length ? scrolled(table(['اليوم', 'الفرقة', 'المشرف', 'الصنف', 'التقرير اليدوي', 'بلاغات الجهاز', 'الفرق', ''], stock.differences.map(d =>
+                [dateText(d.date), holderName(d.holder), who(d.supervisor), itemText(d.item), qtyText(d.report), qtyText(d.device), el('td', { className: 'minus' }, el('span', { className: 'code', textContent: (d.report > d.device ? '+' : '') + qtyText(d.report - d.device) })), fill(d.date, d.holder)])))
+                : nothingYet('لا توجد فروق في هذه المدة. تُقارَن الأيام التي سُجّل فيها التقرير اليدوي وبلاغات الجهاز معًا.'),
+            el('h3', { textContent: `فرق صُرف لها أو بلّغت باستهلاك، ولم يُسجَّل تقريرها اليدوي (${stock.missing.length})` }),
+            stock.missing.length ? scrolled(table(['اليوم', 'الفرقة', 'المشرف', ''], stock.missing.map(m => [dateText(m.date), holderName(m.holder), who(m.supervisor), fill(m.date, m.holder)])))
+                : nothingYet('لا توجد تقارير ناقصة في هذه المدة.')];
+    }
+
+    function stockEntry() {
+        const active = stock.items.filter(i => i.active);
+        if (!active.length) return [nothingYet('أضف الأصناف أولًا.')];
+        const saved = new Map(stock.day.map(e => [`${e.holder}|${e.to}|${e.item}|${e.kind}`, e.qty]));
+        const codes = [...new Set([...Object.keys(teamNames), ...teams.map(t => t.code), ...stock.holders.map(h => h.holder), ...stock.day.map(e => e.holder), stockPlace, stockTo])].filter(isTeam).sort((a, b) => a.slice(1) - b.slice(1));
+        const done = new Set(stock.day.filter(e => e.kind !== 'transfer').map(e => e.holder)), moving = stockPlace === 'transfer';
+        const people = supervisors.filter(s => s.active || stock.holders.some(h => h.holder === s.code)).map(s => [s.code, 'المشرف ' + s.name]);
+        const holders = [...codes.map(c => [c, teamName(c)]), ...people];
+        const date = el('input', { type: 'date', id: 'stock-date', value: stockDate, max: today(), onchange: () => {
+            if (!date.value || date.value > today() || !leaveStock()) { date.value = stockDate; return; }
+            stockRun(async () => { stockDate = date.value; await loadStock(); });
+        } });
+        const place = el('select', { id: 'stock-place', onchange: () => { if (!leaveStock()) { place.value = stockPlace; return; } stockPlace = place.value; stockFrom = stockTo = ''; renderStock(); } },
+            new Option('المستودع (الوارد والجرد وتسليم الرجيع)', ''), new Option('مناولة بين الفرق والمشرفين', 'transfer'), ...holders.map(([c, name]) => new Option(name + (done.has(c) ? ' ✓' : ''), c)));
+        place.value = stockPlace;
+        const party = (id, title, value, pick) => {
+            const select = el('select', { id, onchange: () => { if (!leaveStock()) { select.value = value; return; } pick(select.value); renderStock(); } }, new Option('اختر', ''), ...holders.map(([c, name]) => new Option(name, c)));
+            select.value = value;
+            return el('div', {}, el('label', { htmlFor: id, textContent: title }), select);
+        };
+        const kinds = (moving ? TRANSFER_KINDS : stockPlace ? TEAM_KINDS : STORE_KINDS).filter(([kind]) => active.some(i => kindFits(kind, i, stockPlace)));
+        const ready = !moving || stockFrom && stockTo && stockFrom !== stockTo, start = moving ? `${stockFrom}|${stockTo}` : `${stockPlace}|`;
+        const save = el('button', { type: 'button', className: 'green', textContent: 'حفظ الكميات', disabled: !stockChanges.size, onclick: () => stockRun(async () => {
+            const entries = [...stockChanges].map(([key, text]) => {
+                const [holder, to, item, kind] = key.split('|'), qty = readQty(text);
+                if (Number.isNaN(qty)) throw new Error(`راجع كمية «${itemOf(item).name}» في خانة «${KIND_NAMES[kind]}»: اكتب رقمًا لا يقل عن صفر.`);
+                return { date: stockDate, holder, to, item, kind, qty };
+            });
+            await saveStock([], entries, `حُفظت كميات ${moving ? 'المناولة' : stockPlace ? holderName(stockPlace) : 'المستودع'} ليوم ${dateText(stockDate)}.`);
+        }) });
+        const field = (item, [kind, title]) => {
+            if (!kindFits(kind, item, stockPlace)) return el('td', { className: 'none', textContent: '—' });
+            const key = `${start}|${item.code}|${kind}`, old = saved.has(key) ? String(saved.get(key)) : '';
+            const input = el('input', { type: 'text', inputMode: 'decimal', dir: 'ltr', autocomplete: 'off', value: stockChanges.get(key) ?? old, className: stockChanges.has(key) ? 'changed' : '', oninput: () => {
+                if (input.value.trim() === old) stockChanges.delete(key); else stockChanges.set(key, input.value);
+                input.className = stockChanges.has(key) ? 'changed' : '';
+                save.disabled = !stockChanges.size;
+            } });
+            input.setAttribute('aria-label', `${title}: ${item.name}`);
+            return el('td', {}, input);
+        };
+        return [el('div', { className: 'stock-tools' }, el('div', {}, el('label', { htmlFor: 'stock-date', textContent: 'اليوم' }), date), el('div', {}, el('label', { htmlFor: 'stock-place', textContent: 'الجهة' }), place),
+                ...moving ? [party('stock-from-holder', 'من', stockFrom, v => { stockFrom = v; }), party('stock-to-holder', 'إلى', stockTo, v => { stockTo = v; })] : []),
+            el('p', { className: 'hint', textContent: moving ? 'سجّل ما أخذته فرقة من فرقة أو مشرف دون الرجوع إلى المستودع، ولا يتغيّر به رصيد المستودع.' : stockPlace ? 'سجّل المستهلك بتاريخ اليوم الذي نُفّذ فيه العمل، لا بتاريخ تسليم التقرير. واكتب 0 إن وصل التقرير بلا استهلاك.'
+                : 'اكتب الوارد في يومه. واكتب الجرد عند أول تشغيل، ثم كلما عددت الصنف فعليًا، ويُحسب في نهاية اليوم. وما لم تعدّه فاترك خانته فارغة.' }),
+            !ready ? nothingYet(stockFrom && stockTo ? 'اختر جهتين مختلفتين.' : 'اختر من أعطى ومن أخذ.') : scrolled(table(['الصنف', ...kinds.map(k => k[1])], active.filter(i => kinds.some(([kind]) => kindFits(kind, i, stockPlace))).map(i => [el('td', {}, el('strong', { textContent: i.name }), i.unit ? el('small', { textContent: ' ' + i.unit }) : null), ...kinds.map(k => field(i, k))]))),
+            el('div', { className: 'buttons', id: 'stock-actions' }, save)];
+    }
+    // النوع المقترح من الاسم، على أمثلة: المفكات واللزاق والقفازات أدوات، واللجز والأغطية بلا رجيع، والعدادات وصناديقها والقواطع لها رجيع
+    function guessType(name) {
+        const t = plain(name);
+        return /مفك|لزاق|لاصق|لزق|شريط|قفاز|كماش|زراديه|مفتاح ربط|منشار|نظار/.test(t) ? 'tool' : /غطا|اغطيه|لجز|لوجز|لقز|مفصل|lug|cover|hinge/.test(t) ? 'material' : /عداد|قاطع|قواطع|صندوق|صناديق|meter|breaker|box/.test(t) ? 'returnable' : '';
+    }
+    function typeSelect(value, name, onchange) {
+        const select = el('select', { onchange: () => onchange(select.value) }, ...ITEM_TYPES.map(([v, text]) => new Option(text, v)));
+        select.value = value;
+        select.setAttribute('aria-label', 'نوع ' + name);
+        return select;
+    }
+    function stockItems() {
+        const text = el('textarea', { id: 'stock-new', rows: 4, placeholder: 'قاطع 100 أمبير، حبة، 20' });
+        return [el('div', { className: 'field', style: 'margin-top: 1rem' }, el('label', { htmlFor: 'stock-new', textContent: 'أصناف جديدة' }),
+            el('p', { className: 'hint', textContent: 'اكتب كل صنف في سطر: الاسم ثم فاصلة ثم الوحدة ثم فاصلة ثم الحد الأدنى للرصيد (الوحدة والحد الأدنى اختياريان). ويُقترح النوع من الاسم، فراجعه في القائمة. ولجدول كامل استخدم «استيراد من Excel».' }), text),
+            el('button', { type: 'button', textContent: 'إضافة', onclick: () => stockRun(async () => {
+                const rows = text.value.split('\n').map(line => line.split(/[\t،,]/).map(x => x.trim())).filter(x => x[0]).map(([name, unit = '', min = '']) => {
+                    const n = readQty(min);
+                    if (Number.isNaN(n)) throw new Error(`راجع الحد الأدنى للصنف «${name}»: اكتب رقمًا.`);
+                    return { name, type: guessType(name), unit, min: n };
+                });
+                if (!rows.length) throw new Error('اكتب صنفًا واحدًا على الأقل.');
+                await saveStock(rows, [], `أُضيفت الأصناف. العدد: ${rows.length}.`);
+            }) }),
+            stock.items.length ? el('h3', { textContent: `الأصناف المسجلة (${stock.items.length})` }) : '',
+            stock.items.length ? scrolled(table(['الصنف', 'النوع', 'الوحدة', 'الحد الأدنى', ''], [...stock.items].sort((a, b) => b.active - a.active).map(i => {
+                const make = (value, label, className) => { const x = el('input', { value, className, oninput: () => { save.disabled = false; } }); x.setAttribute('aria-label', `${label}: ${i.name}`); return x; };
+                const send = (active, done) => stockRun(async () => {
+                    const min = readQty(limit.value);
+                    if (Number.isNaN(min)) throw new Error(`راجع الحد الأدنى للصنف «${i.name}»: اكتب رقمًا.`);
+                    await saveStock([{ code: i.code, name: name.value, type: type.value, unit: unit.value, min, active }], [], done);
+                });
+                const save = el('button', { type: 'button', className: 'small', textContent: 'حفظ', disabled: true, onclick: () => send(i.active, 'حُفظ الصنف.') });
+                const name = make(i.name, 'الاسم', 'name'), unit = make(i.unit, 'الوحدة'), limit = make(i.min ?? '', 'الحد الأدنى');
+                const type = typeSelect(i.type, i.name, () => { save.disabled = false; });
+                return [name, type, unit, limit, el('td', {}, el('div', { className: 'buttons' }, save, el('button', { type: 'button', className: 'small plain', textContent: i.active ? 'إيقاف' : 'تفعيل',
+                    onclick: () => send(!i.active, i.active ? 'أُوقف الصنف، ولن يظهر في الإدخال.' : 'فُعّل الصنف.') })))];
+            }))) : ''];
+    }
+    $('stock-show').onclick = () => { if (leaveStock()) stockRun(loadStock); };
+
+    // ===== استيراد جدول المستودع =====
+    const STOCK_FIELDS = [['', 'تجاهل العمود'], ['item', 'الصنف'], ['type', 'نوع الصنف'], ['unit', 'الوحدة'], ['min', 'الحد الأدنى'], ['date', 'التاريخ'], ['holder', 'الفرقة أو المشرف'], ['opening', 'الرصيد الافتتاحي'],
+        ['received', 'الوارد (دون تحديد المصدر)'], ['source', 'مصدر الوارد'], ['bought', 'الوارد (مشترى)'], ['company', 'الوارد (من شركة الكهرباء)'], ['issued', 'المصروف'], ['used_report', 'المستهلك (التقرير اليدوي)'], ['used_device', 'المستهلك (بلاغات الجهاز)'], ['returned', 'جديد أُعيد للمستودع'], ['scrap', 'الرجيع المستلم'], ['scrap_out', 'الرجيع المُسلَّم لشركة الكهرباء'], ['count', 'الرصيد الفعلي (جرد)']];
+    const STOCK_HEADERS = [['', /كود|رمز|باركود|رقم الصنف|code|سعر|قيمه|price/], ['date', /تاريخ|date|^(ال)?يوم$/], ['min', /حد |ادني|اعاده الطلب|min|reorder/], ['opening', /افتتاح|اول المده|بدايه|سابق|opening/],
+        ['scrap_out', /(تسليم|مسلم|تسلم|سلم|اعاده).*(رجيع|سكراب)|(رجيع|سكراب).*(تسليم|مسلم|سلم|كهربا)/], ['scrap', /رجيع|سكراب|scrap/], ['returned', /مرتجع|راجع|مرجع|معاد|return/], ['used_device', /ديفايس|دفايس|جهاز|بلاغ|device/], ['used_report', /مستهلك|استهلاك|مستخدم|استخدام|used|consum/], ['source', /مصدر|مورد|source|supplier/], ['company', /كهربا|سكيكو|sec(o|eco)?( |$)/],
+        ['bought', /مشتر|شراء|purchas/], ['issued', /صرف|مصروف|صادر|issue|^out$/], ['received', /وارد|توريد|استلام|مستلم|receiv|^in$/], ['count', /رصيد|متبق|باقي|جرد|balance|stock/], ['holder', /فرقه|فريق|مشرف|جهه|team/], ['unit', /وحده|unit/], ['type', /نوع|تصنيف|فئه|type|category/], ['item', /صنف|اصناف|ماده|مواد|بيان|وصف|^(ال)?اسم|item|material/]];
+    const QTY_FIELDS = ['opening', 'received', 'bought', 'company', 'issued', 'used_report', 'used_device', 'returned', 'scrap', 'scrap_out', 'count'];
+    const stockHeader = text => STOCK_HEADERS.find(([, pattern]) => pattern.test(plain(text)))?.[0] || '';
+    let stockFile = null; // { sheets, sheet, head, titles, fields, date, picks: { الاسم: رمز الصنف }, types: { الاسم: النوع }, source: مصدر الوارد الذي لم يُذكر مصدره }
+    const stockImportRun = action => run('stock-import-message', async () => {
+        try { await action(); } catch (e) { $('stock-dialog').scrollTo(0, 0); throw e; }
+    });
+    const headScore = row => new Set(row.map(stockHeader).filter(Boolean)).size;
+    function openStockSheets(sheets) {
+        if (!sheets.length) throw new Error('لا توجد بيانات في الملف.');
+        const score = s => Math.max(...s.rows.slice(0, 20).map(headScore));
+        stockFile = { sheets, date: today(), source: '', sheet: sheets.reduce((best, s, i) => score(s) > score(sheets[best]) ? i : best, 0) };
+        openStockSheet();
+    }
+    function openStockSheet() {
+        const { rows } = stockFile.sheets[stockFile.sheet], scores = rows.slice(0, 20).map(headScore), best = Math.max(...scores), width = Math.max(...rows.map(r => r.length));
+        stockFile.head = best >= 2 ? scores.indexOf(best) : -1;
+        const titles = rows[stockFile.head] || [];
+        stockFile.titles = Array.from({ length: width }, (_, i) => titles[i] || 'العمود ' + (i + 1));
+        stockFile.fields = [];
+        for (let i = 0; i < width; i++) { const f = stockHeader(titles[i] || ''); stockFile.fields.push(stockFile.fields.includes(f) ? '' : f); }
+        // الرصيد المحسوب في الملف ينتج عن الافتتاحي والحركة، فلا يُسجَّل جردًا معهما
+        if (stockFile.fields.includes('opening')) stockFile.fields = stockFile.fields.map(f => f === 'count' ? '' : f);
+        stockFile.picks = {};
+        stockFile.types = {};
+        renderStockImport();
+    }
+    // رقم Excel التسلسلي، أو سنة-شهر-يوم، أو يوم/شهر/سنة
+    function readDate(text) {
+        const t = plain(text).split(/[ t](?=\d+:)/)[0], n = Number(t);
+        let d = null;
+        if (n >= 20000 && n < 80000) d = new Date(Math.floor(n) * 864e5 - 25569 * 864e5);
+        else {
+            const a = t.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/), b = t.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})$/);
+            const [y, m, day] = a ? a.slice(1).map(Number) : b ? [Number(b[3]) + (b[3].length === 2 ? 2000 : 0), Number(b[2]), Number(b[1])] : [];
+            if (y) { d = new Date(Date.UTC(y, m - 1, day)); if (d.getUTCMonth() !== m - 1 || d.getUTCDate() !== day) d = null; }
+        }
+        return d && !isNaN(d) ? d.toISOString().slice(0, 10) : '';
+    }
+    const readType = text => { const t = plain(text); return /رجيع/.test(t) ? (/بلا|بدون|ليس|غير|لا /.test(t) ? 'material' : 'returnable') : /ادا[هة]|ادوات|عده|مستهلك|tool/.test(t) ? 'tool' : /ماده|مواد|material/.test(t) ? 'material' : ''; };
+    const shiftDay = (date, n) => new Date(Date.parse(date) + n * 864e5).toISOString().slice(0, 10);
+    function stockPlan() {
+        const { rows } = stockFile.sheets[stockFile.sheet], { fields, head } = stockFile, entries = new Map(), names = new Map(), problems = [], opening = new Map();
+        let unsourced = 0;
+        const oldest = shiftDay(today(), -1095), hasDate = fields.includes('date');
+        let lastDate = '';
+        rows.forEach((row, r) => {
+            if (r <= head || head >= 0 && row.join('|') === rows[head].join('|')) return;
+            const get = f => { const i = fields.indexOf(f); return i < 0 ? '' : row[i] || ''; };
+            const name = get('item').replace(/\s+/g, ' '), bad = why => problems.push([name || row.filter(Boolean).slice(0, 4).join(' | '), why]);
+            if (/^(ال)?(اجمالي|مجموع|total)/.test(plain(name || row.find(Boolean) || ''))) return;
+            const quantities = QTY_FIELDS.map(f => [f, /^[-–—]$/.test(get(f)) ? null : readQty(get(f)), get(f)]).filter(x => x[1] !== null);
+            if (!name) { if (quantities.length) bad('لا يوجد اسم للصنف'); return; }
+            if (name.length > 120) return bad('اسم الصنف أطول من المسموح');
+            const key = compact(name), min = readQty(get('min'));
+            if (!names.has(key)) {
+                const own = stock.items.find(i => compact(i.name) === key);
+                names.set(key, { key, name, own: own?.code || '', unit: get('unit').slice(0, 30), min: Number.isNaN(min) ? null : min, pick: stockFile.picks[key] ?? (own?.code || ''),
+                    type: stockFile.types[key] ?? (readType(get('type')) || own?.type || guessType(name)) });
+            }
+            const item = names.get(key);
+            let date = stockFile.date;
+            if (hasDate) {
+                if (get('date')) { lastDate = readDate(get('date')); if (!lastDate) return bad(`تاريخ غير مفهوم: ${get('date')}`); }
+                date = lastDate;
+                if (!date) return bad('لا يوجد تاريخ في السطر ولا فوقه');
+            }
+            if (date > today() || date < oldest) return bad(`تاريخ خارج المدة المقبولة: ${date}`);
+            const typed = get('holder'), digits = plain(typed).replace(/\D/g, ''), written = typed && !NOTHING.test(typed);
+            const holder = !written ? '' : digits ? (Number(digits) > 0 && Number(digits) < 1000 ? 'T' + String(Number(digits)).padStart(2, '0') : '') : matchPerson(typed.replace(/(ال)?مشرف/g, ''), supervisors.filter(s => s.active)).code;
+            if (written && !holder && quantities.length) return bad(`فرقة أو مشرف غير معروف: ${typed}`);
+            const from = plain(get('source')), source = /كهربا|سكيكو|sec/.test(from) ? 'company' : /مشتر|شراء|purchas|bought/.test(from) ? 'bought' : stockFile.source;
+            for (const [f, qty, text] of quantities) {
+                if (Number.isNaN(qty)) { bad(`كمية غير مفهومة في «${STOCK_FIELDS.find(x => x[0] === f)[1]}»: ${text}`); continue; }
+                if (f.startsWith('used_') && !holder) { if (qty) bad('مستهلك بلا رقم فرقة'); continue; }
+                if (f === 'received' && !source) { if (qty) unsourced++; continue; }
+                // الرصيد الافتتاحي جرد في نهاية اليوم السابق لأول حركة
+                if (f === 'opening') { if (!opening.has(item) || date < opening.get(item).date) opening.set(item, { date, qty }); continue; }
+                const kind = f === 'received' ? source : f, at = ['count', 'bought', 'company', 'scrap_out'].includes(kind) ? '' : holder, id = [date, at, item.key, kind].join('|'), old = entries.get(id);
+                entries.set(id, { date, holder: at, item, kind, qty: old && f !== 'count' ? Math.round((old.qty + qty) * 1000) / 1000 : qty });
+            }
+        });
+        // ومن له جرد مسجل لا يُعاد رصيده الافتتاحي، فاستيراد ملف الأصناف مرة أخرى لا يمحو أثر الحركات
+        let kept = 0;
+        for (const [item, { date, qty }] of opening) { const d = shiftDay(date, -1), old = item.pick && itemOf(item.pick).counted_on; if (old && old !== d) { kept++; continue; } entries.set([d, '', item.key, 'count'].join('|'), { date: d, holder: '', item, kind: 'count', qty }); }
+        return { entries: [...entries.values()], names: [...names.values()], problems, unsourced, kept };
+    }
+    function renderStockImport() {
+        const box = $('stock-import-body'), top = $('stock-dialog').scrollTop;
+        $('stock-import-start').hidden = !!stockFile;
+        if (!stockFile) { box.replaceChildren(); return; }
+        const sheet = stockFile.sheets[stockFile.sheet], { fields } = stockFile, { entries, names, problems, unsourced, kept } = stockPlan(), hasItem = fields.includes('item');
+        const sample = i => sheet.rows.slice(stockFile.head + 1).map(r => r[i]).find(Boolean) || '';
+        const fresh = names.filter(n => !n.own), added = names.filter(n => !n.pick), filled = stockFills(names);
+        const totals = [...new Set(entries.map(e => e.kind))].map(k => `${KIND_NAMES[k]}: ${entries.filter(e => e.kind === k).length}`).join('، ');
+        const fold = (title, ...content) => el('details', {}, el('summary', { textContent: title }), ...content);
+        const date = el('input', { type: 'date', id: 'stock-import-date', value: stockFile.date, max: today(), onchange: () => { if (date.value && date.value <= today()) stockFile.date = date.value; renderStockImport(); } });
+        const sourcePick = el('select', { id: 'stock-source', onchange: () => { stockFile.source = sourcePick.value; renderStockImport(); } }, new Option('اختر المصدر', ''), new Option('مشترى', 'bought'), new Option('منصرف من شركة الكهرباء', 'company'));
+        sourcePick.value = stockFile.source;
+        const sheetPick = el('select', { id: 'stock-sheet', onchange: () => { stockFile.sheet = Number(sheetPick.value); openStockSheet(); } }, ...stockFile.sheets.map((s, i) => new Option(s.name, i)));
+        sheetPick.value = String(stockFile.sheet);
+        box.replaceChildren(
+            stockFile.sheets.length > 1 ? el('div', { className: 'field' }, el('label', { htmlFor: 'stock-sheet', textContent: 'ورقة العمل' }), sheetPick) : '',
+            el('h3', { textContent: 'أعمدة الجدول' }), el('p', { className: 'hint', textContent: 'راجع محتوى كل عمود، وغيّره إن لزم.' }),
+            el('div', { className: 'columns' }, ...stockFile.titles.map((title, i) => {
+                const select = el('select', { id: 'stock-column-' + i, onchange: () => { stockFile.fields = fields.map((f, j) => j === i ? select.value : f === select.value ? '' : f); renderStockImport(); } }, ...STOCK_FIELDS.map(([value, text]) => new Option(text, value)));
+                select.value = fields[i];
+                return el('div', {}, el('label', { htmlFor: select.id, textContent: title }), select, el('small', { textContent: sample(i) ? 'مثال: ' + (fields[i] === 'date' && readDate(sample(i)) || sample(i).slice(0, 40)) : 'العمود فارغ' }));
+            })),
+            fields.includes('date') || !fields.some(f => QTY_FIELDS.includes(f)) ? '' : el('div', { className: 'field', style: 'margin-top: 1rem; max-width: 420px' }, el('label', { htmlFor: 'stock-import-date', textContent: 'لا يوجد عمود للتاريخ، فاختر يوم هذه الكميات' }), date,
+                fields.includes('opening') ? el('p', { className: 'hint', textContent: 'يُحسب الرصيد الافتتاحي في بداية هذا اليوم، ولا تؤثر فيه الحركات الأقدم منه.' }) : null),
+            fields.includes('received') && (unsourced || stockFile.source) ? el('div', { className: 'field', style: 'margin-top: 1rem; max-width: 420px' }, el('label', { htmlFor: 'stock-source', textContent: 'مصدر الوارد الذي لم يُذكر مصدره' }), sourcePick) : '',
+            hasItem ? '' : el('p', { className: 'notice bad', textContent: 'حدد العمود الذي فيه اسم الصنف.' }),
+            fresh.length ? el('h3', { textContent: `أصناف غير مسجلة (${fresh.length})` }) : '',
+            fresh.length ? el('p', { className: 'hint', textContent: 'النوع مقترح من عمود النوع في الملف أو من اسم الصنف، فراجعه.' }) : '',
+            fresh.length ? scrolled(table(['المكتوب في الملف', 'في القاعدة', 'النوع'], fresh.map(n => {
+                const close = stock.items.filter(i => near(compact(i.name), n.key)), rest = stock.items.filter(i => !close.includes(i));
+                const select = el('select', { onchange: () => { stockFile.picks[n.key] = select.value; renderStockImport(); } }, new Option('إضافة صنف جديد', ''), ...close.map(i => new Option('الأقرب: ' + i.name, i.code)), ...rest.map(i => new Option(i.name, i.code)));
+                select.value = n.pick;
+                select.setAttribute('aria-label', 'مطابقة ' + n.name);
+                return [n.name + (close.length ? ' (يوجد اسم قريب منه)' : ''), select,
+                    n.pick ? typeText(itemOf(n.pick).type) : typeSelect(n.type, n.name, v => { stockFile.types[n.key] = v; renderStockImport(); })];
+            }))) : '',
+            problems.length ? el('h3', { textContent: `أسطر لن تُستورد (${problems.length})` }) : '',
+            problems.length ? scrolled(table(['السطر', 'السبب'], problems.slice(0, 100))) : '',
+            entries.length ? fold(`الكميات (${entries.length})`, scrolled(table(['اليوم', 'الجهة', 'الصنف', 'الحركة', 'الكمية'], entries.slice(0, 300).map(e => [e.date, e.holder ? holderName(e.holder) : '', e.item.name, KIND_NAMES[e.kind], qtyText(e.qty)]))),
+                entries.length > 300 ? el('p', { className: 'hint', textContent: 'تظهر أول 300 كمية، وستُحفظ كلها.' }) : null) : '',
+            el('p', { className: 'notice good', style: 'margin-top: 1rem', textContent: (totals ? `سيُحفظ عدد الكميات: ${totals}. ` : 'لا توجد كميات للحفظ. ') + (added.length ? `وستُضاف أصناف: ${added.length}. ` : '') + (filled.length ? `وستُستكمل بيانات أصناف مسجلة: ${filled.length}. ` : '') + (kept ? `ولن يتغيّر رصيد أصناف سبق جردها: ${kept}، وتعديله من «الإدخال اليومي» بخانة الجرد. ` : '') + 'وإن كانت الكمية محفوظة من قبل لليوم والجهة والصنف نفسه حلّت الجديدة محلها، فيمكنك استيراد الملف نفسه بعد تحديثه.' }),
+            el('div', { className: 'buttons import-buttons' }, el('button', { type: 'button', className: 'green', id: 'stock-apply', disabled: !hasItem || !!unsourced || !entries.length && !added.length && !filled.length, textContent: 'حفظ في المخزون', onclick: applyStockImport }),
+                el('button', { type: 'button', className: 'plain', textContent: 'ملف آخر', onclick: () => { stockFile = null; say('stock-import-message', ''); renderStockImport(); } })));
+        $('stock-dialog').scrollTop = top;
+    }
+    // الصنف المسجل تُكمَّل خاناته الفارغة من الملف، ولا يُستبدل ما كُتب فيها
+    function stockFills(names) {
+        return [...new Map(names.filter(n => n.pick).map(n => {
+            const i = itemOf(n.pick), next = { code: i.code, name: i.name, type: i.type || n.type, unit: i.unit || n.unit, min: i.min ?? n.min, active: i.active };
+            return [i.code, next.type !== i.type || next.unit !== i.unit || next.min !== i.min ? next : null];
+        })).values()].filter(Boolean);
+    }
+    const applyStockImport = () => stockImportRun(async () => {
+        const { entries, names } = stockPlan(), merged = new Map();
+        // اسمان في الملف طوبقا بصنف واحد: تُجمع كمياتهما
+        for (const e of entries) {
+            const id = [e.date, e.holder, e.item.pick || e.item.name, e.kind].join('|'), old = merged.get(id);
+            merged.set(id, { date: e.date, holder: e.holder, ...e.item.pick ? { item: e.item.pick } : { item_name: e.item.name }, kind: e.kind, qty: old ? Math.round((old.qty + e.qty) * 1000) / 1000 : e.qty });
+        }
+        const fresh = names.filter(n => !n.pick).map(n => ({ name: n.name, type: n.type, unit: n.unit, min: n.min }));
+        await saveStock([...fresh, ...stockFills(names)], [...merged.values()], `استُورد الملف. أصناف جديدة: ${fresh.length}، كميات: ${merged.size}.`);
+        $('stock-dialog').close();
+        stockFile = null;
+        stockTab = 'balance';
+        renderStock();
+    });
+    $('stock-import').onclick = () => stockRun(async () => {
+        if (!leaveStock()) return;
+        if (!stock) await loadStock();
+        stockFile = null;
+        say('stock-import-message', '');
+        $('stock-file').value = $('stock-text').value = '';
+        renderStockImport();
+        $('stock-dialog').showModal();
+    });
+    $('stock-file').onchange = e => {
+        const file = e.target.files[0];
+        e.target.value = '';
+        if (file) stockImportRun(async () => openStockSheets(await readFile(file)));
+    };
+    $('stock-read').onclick = () => stockImportRun(async () => openStockSheets([{ name: '', rows: readText($('stock-text').value) }].filter(s => s.rows.length)));
 
     // ===== السيارات والأجهزة =====
     const KINDS = [
@@ -2040,14 +2469,17 @@
         });
     });
     $('logout').onclick = () => {
-        if (!discard()) return;
+        if (!discard() || !leaveStock()) return;
         fetch(SUPABASE_URL + '/auth/v1/logout', { method: 'POST', headers: { apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: 'Bearer ' + session?.access_token } }).catch(() => {});
         setSession(null);
         dirty = false;
+        stockChanges.clear();
         location.reload();
     };
     $('to').value = today();
     $('from').value = today().slice(0, 8) + '01';
+    $('stock-to').value = $('to').value;
+    $('stock-from').value = $('from').value;
     if (!connected) { $('login-button').disabled = true; showLogin('اللوحة غير متصلة بقاعدة البيانات بعد.'); }
     else if (session) run('login-message', () => {
         // جلسة محفوظة: لا تُعرض خانات الدخول أثناء التحميل
