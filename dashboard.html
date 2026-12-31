@@ -225,8 +225,13 @@
         <div id="page-teams">
             <section id="changes" class="card panel" hidden></section>
             <section id="stats" class="card panel" hidden></section>
+            <details class="card panel" id="step-entry" open hidden>
+                <summary>أولًا: توزيع المدخلين على المكاتب</summary>
+                <p class="hint">اختر مكتب كل مدخل في هذا اليوم. والمدخل لا يظهر في قوائم العمال المتاحين للفرق.</p>
+                <div id="entry-staff"></div>
+            </details>
             <details class="card panel" id="step-supervisors" open>
-                <summary>أولًا: توزيع المشرفين على المكاتب</summary>
+                <summary><span id="supervisors-title">أولًا</span>: توزيع المشرفين على المكاتب</summary>
                 <p class="hint">اختر مكتب كل مشرف في هذا اليوم. ومن يبقى بلا مكتب لا يظهر عند اختيار مشرف الفرقة.</p>
                 <div id="supervisors"></div>
                 <div id="areas"></div>
@@ -237,7 +242,7 @@
                 <button type="button" class="card" id="free"><strong id="stat-free">0</strong>العمال المتاحون (عرض)</button>
             </section>
             <section class="card panel">
-                <h2>ثانيًا: توزيع الفرق</h2>
+                <h2><span id="teams-title">ثانيًا</span>: توزيع الفرق</h2>
                 <p class="hint">يُحدَّد مكتب الفرقة تلقائيًا بمكتب مشرفها.</p>
                 <div class="toolbar">
                     <div class="tabs" id="filter"></div>
@@ -279,7 +284,7 @@
             <div class="buttons" id="save-buttons"></div>
         </section>
     </div>
-    <footer>v3.6</footer>
+    <footer>v3.7</footer>
 </main>
 
 <dialog id="free-dialog" aria-labelledby="free-title"><header><h2 id="free-title">العمال المتاحون</h2><button type="button" data-close>إغلاق</button></header><div id="free-list"></div></dialog>
@@ -383,6 +388,8 @@
     let workers = new Map(), supervisors = [], areas = [], vehicles = [], devices = [], teamNames = {}, workTypes = [];
     let previous = null, stamp = '', day = null, saved = false, approvedAt = null, dirty = false;
     let areaOf = {};  // مكتب كل مشرف في اليوم: { S01: رقم المكتب }
+    // المدخلون ومكتب كل منهم في اليوم. entryStaff = null: لم يُشغَّل distribution_v3.1.sql بعد، فلا تظهر خطوتهم
+    let entryStaff = null, entryOf = {};
     let teams = [];   // [{ code, area_id, work_type, supervisor_code, vehicle_code, device_code, leader_code, workers: [الرقم الوظيفي] }]
     // المرحلتان: خطة مسائية تُحفظ كما اعتُمدت، ثم اعتماد نهائي في يوم العمل. staged = false: لم يُشغَّل distribution_v3.0.sql بعد، فتعمل اللوحة باعتماد واحد
     let staged = false, plan = null, changes = [], planNames = {}, finalAt = null, finalVia = null, savedTeams = [], roles = [];
@@ -404,7 +411,7 @@
     function setLists(data) {
         listsVersion++;
         for (const w of data.workers) workers.set(w.code, w);
-        ({ supervisors, areas, vehicles, devices } = data);
+        ({ supervisors, areas, vehicles, devices, entry_staff: entryStaff = null } = data);
         teamNames = data.team_names;
         workTypes = data.work_types;
         shortNames = makeShortNames([...workers.values()]);
@@ -412,9 +419,9 @@
     // تُحدَّث القوائم وحدها، وتبقى تعديلات اليوم غير المحفوظة وبصمته كما هي
     const refreshLists = async () => setLists(await call('distribution_board', { p_date: day }));
 
-    function defaultAreas(data) {
+    function defaultAreas(data, list = data.supervisors) {
         const open = new Set(data.areas.filter(a => a.active).map(a => a.id));
-        return Object.fromEntries(data.supervisors.filter(s => s.active && open.has(s.area_id)).map(s => [s.code, s.area_id]));
+        return Object.fromEntries(list.filter(s => s.active && open.has(s.area_id)).map(s => [s.code, s.area_id]));
     }
     const optional = promise => promise.catch(e => { if (e.missing) return null; throw e; });
     const loadStages = date => optional(call('distribution_stages', { p_date: date }));
@@ -435,6 +442,7 @@
         teams = data.day.teams;
         setStages(data.day, stages);
         areaOf = saved ? data.day.supervisors : defaultAreas(data);
+        entryOf = saved ? data.day.entry || {} : defaultAreas(data, data.entry_staff || []);
         dirty = false;
         assetStage = 'vehicle_code';
         $('asset-search').value = '';
@@ -554,7 +562,7 @@
         renderChanges();
         renderStats();
         renderLegend();
-        renderSupervisors();
+        renderStaff();
         areaTabs('filter');
         toggles('view', [['cards', 'بطاقات'], ['table', 'جدول']], view, v => {
             view = v;
@@ -574,7 +582,7 @@
         const locked = isLocked();
         $('copy').disabled ||= locked;
         $('import').disabled = locked;
-        for (const node of [$('supervisors'), $('areas'), $('add-form'), $('pick-bar'), $('list-workers'), $('list-assets'), $('free-list'), ...$('teams').children]) node.inert = locked;
+        for (const node of [$('entry-staff'), $('supervisors'), $('areas'), $('add-form'), $('pick-bar'), $('list-workers'), $('list-assets'), $('free-list'), ...$('teams').children]) node.inert = locked;
     }
 
     // ===== الخطة المسائية وما تغيّر عنها =====
@@ -665,11 +673,12 @@
         $('stats').hidden = !approvedAt || dirty;
         if ($('stats').hidden) return;
         const used = (list, key) => new Set(list.flatMap(t => slotsOf(key).map(slot => t[slot])).filter(Boolean)).size;
-        const row = (name, list) => [name, list.length, list.reduce((n, t) => n + t.workers.length, 0), used(list, 'supervisor_code'), used(list, 'device_code'), used(list, 'vehicle_code')].map(String);
-        const ids = [...new Set([...areas.filter(a => a.active).map(a => a.id), ...teams.map(t => t.area_id)])];
+        const row = (name, list, entries) => [name, list.length, list.reduce((n, t) => n + t.workers.length, 0), ...entryStaff ? [entries.length] : [], used(list, 'supervisor_code'), used(list, 'device_code'), used(list, 'vehicle_code')].map(String);
+        const entries = Object.values(entryOf);
+        const ids = [...new Set([...areas.filter(a => a.active).map(a => a.id), ...teams.map(t => t.area_id), ...entries])];
         $('stats').replaceChildren(el('h2', { textContent: !staged ? 'إحصائيات التوزيع المعتمد' : finalAt ? 'إحصائيات التوزيع النهائي' : 'إحصائيات التوزيع قبل الاعتماد النهائي' }), el('p', { className: 'hint', textContent: dateText(day) }),
-            el('div', { className: 'scroll' }, table(['المكتب', 'الفرق', 'العمال', 'المشرفون', 'الأجهزة المسندة', 'السيارات المسندة'],
-                ids.map(id => row(areaName(id), teams.filter(t => t.area_id === id))), row('الإجمالي', teams))));
+            el('div', { className: 'scroll' }, table(['المكتب', 'الفرق', 'العمال', ...entryStaff ? ['المدخلون'] : [], 'المشرفون', 'الأجهزة المسندة', 'السيارات المسندة'],
+                ids.map(id => row(areaName(id), teams.filter(t => t.area_id === id), entries.filter(x => x === id))), row('الإجمالي', teams, entries))));
     }
 
     // ===== المشرفون والمناطق =====
@@ -687,47 +696,75 @@
         if (id) areaOf[code] = id; else delete areaOf[code];
         for (const t of teams) if (t.supervisor_code === code) { if (id) t.area_id = id; else t.supervisor_code = ''; }
     }
-    async function removeSupervisors(list) {
-        for (const s of list) await call('distribution_remove_supervisor', { p_code: s.code });
+    // المدخلون والمشرفون: التعيين من العمال، والمكتب اليومي، والإزالة، بالطريقة نفسها
+    const STAFF = {
+        entry: { box: 'entry-staff', as: 'مدخلًا', group: 'المدخلين', none: 'لا يوجد مدخلون بعد. ابحث عن العامل في الأسفل لتعيينه مدخلًا.', label: 'تعيين مدخل من العمال',
+            list: () => entryStaff.filter(x => x.active || entryOf[x.code]), areaOf: () => entryOf, used: code => !!entryOf[code],
+            setArea: (code, id) => { if (id) entryOf[code] = id; else delete entryOf[code]; }, note: () => '',
+            appoint: code => call('distribution_appoint_entry', { p_worker_code: code }), remove: code => call('distribution_remove_entry', { p_worker_code: code }) },
+        supervisor: { box: 'supervisors', as: 'مشرفًا', group: 'المشرفين', none: 'لا يوجد مشرفون بعد. ابحث عن العامل في الأسفل لتعيينه مشرفًا.', label: 'تعيين مشرف من العمال',
+            list: () => daySupervisors(), areaOf: () => areaOf, used: code => !!areaOf[code] || teams.some(t => t.supervisor_code === code),
+            setArea: setSupervisorArea, note: code => 'عدد فرقه: ' + teams.filter(t => t.supervisor_code === code).length,
+            appoint: code => call('distribution_appoint_supervisor', { p_worker_code: code }), remove: code => call('distribution_remove_supervisor', { p_code: code }) }
+    };
+    // المدخلون والمشرفون الحاليون بأرقامهم الوظيفية: ليسوا من العمال الذين يوزَّعون على الفرق
+    const staffCodes = () => new Set([...supervisors.filter(s => s.active).map(s => s.worker_code), ...(entryStaff || []).filter(x => x.active).map(x => x.code)]);
+    const staffGroup = code => supervisors.some(s => s.active && s.worker_code === code) ? 'المشرفين' : staffCodes().has(code) ? 'المدخلين' : '';
+    async function removeStaff(kind, list) {
+        for (const x of list) await kind.remove(x.code);
         // الأيام السابقة سجل لما حدث، فلا يُمحى منها
-        if (day >= today()) for (const s of list) if (areaOf[s.code] || teams.some(t => t.supervisor_code === s.code)) { setSupervisorArea(s.code, null); dirty = true; }
+        if (day >= today()) for (const x of list) if (kind.used(x.code)) { kind.setArea(x.code, null); dirty = true; }
         await refreshLists();
         render();
     }
-    function renderSupervisors() {
-        const list = daySupervisors(), samples = samplesIn(supervisors);
-        const rows = list.map(s => {
-            const select = el('select', { onchange: () => { setSupervisorArea(s.code, Number(select.value) || null); changed(); } }, ...areaOptions(areaOf[s.code], 'بلا مكتب'));
-            select.value = areaOf[s.code] ?? '';
-            select.setAttribute('aria-label', 'مكتب ' + s.name);
-            const n = teams.filter(t => t.supervisor_code === s.code).length;
-            const remove = el('button', { type: 'button', className: 'icon', textContent: '×', title: 'إزالة من المشرفين', onclick: () => {
-                if (confirm(`إزالة ${s.name} من المشرفين؟ يبقى اسمه في سجلات الأيام السابقة، ويمكن تعيينه من جديد.`)) run('message', () => removeSupervisors([s]));
+    async function appointStaff(kind, w) {
+        await kind.appoint(w.code);
+        // من عُيّن وهو في فرقة يخرج منها، إلا في الأيام السابقة لأنها سجل لما حدث
+        const team = day >= today() ? teamOf(w.code) : null;
+        if (team) { takeOut(team, w.code); dirty = true; }
+        await refreshLists();
+        clearPicks();
+        render();
+        say('message', `عُيّن ${w.name} ${kind.as}. اختر مكتبه.` + (team ? ` وأُزيل من ${teamName(team.code)}.` : ''), 'good');
+    }
+    function renderStaffBox(id) {
+        const kind = STAFF[id], offices = kind.areaOf(), samples = id === 'supervisor' ? samplesIn(supervisors) : [];
+        const rows = kind.list().map(x => {
+            const select = el('select', { onchange: () => { kind.setArea(x.code, Number(select.value) || null); changed(); } }, ...areaOptions(offices[x.code], 'بلا مكتب'));
+            select.value = offices[x.code] ?? '';
+            select.setAttribute('aria-label', 'مكتب ' + x.name);
+            const remove = el('button', { type: 'button', className: 'icon', textContent: '×', title: 'إزالة من ' + kind.group, onclick: () => {
+                if (confirm(`إزالة ${x.name} من ${kind.group}؟ يبقى اسمه في سجلات الأيام السابقة، ويمكن تعيينه من جديد.`)) run('message', () => removeStaff(kind, [x]));
             } });
-            remove.setAttribute('aria-label', `إزالة ${s.name} من المشرفين`);
-            return el('div', { className: 'worker' + (areaOf[s.code] ? '' : ' unset') }, el('span', {}, s.name, el('small', { textContent: (s.active ? '' : 'أُزيل من المشرفين · ') + 'عدد فرقه: ' + n })), select, s.active ? remove : null);
+            remove.setAttribute('aria-label', `إزالة ${x.name} من ${kind.group}`);
+            return el('div', { className: 'worker' + (offices[x.code] ? '' : ' unset') }, el('span', {}, x.name, el('small', { textContent: [x.active ? '' : 'أُزيل من ' + kind.group, kind.note(x.code)].filter(Boolean).join(' · ') })), select, x.active ? remove : null);
         });
-        const appointed = new Set(supervisors.filter(s => s.active).map(s => s.worker_code));
-        $('supervisors').replaceChildren(
-            rows.length ? el('div', { className: 'supervisors' }, ...rows) : el('p', { className: 'empty', textContent: 'لا يوجد مشرفون بعد. ابحث عن العامل في الأسفل لتعيينه مشرفًا.' }),
-            samples.length ? el('p', {}, el('button', { type: 'button', className: 'plain', textContent: `إزالة المشرفين التجريبيين القدامى (${samples.length})`, onclick: () => run('message', () => removeSupervisors(samples)) })) : '',
-            el('label', { htmlFor: 'search-supervisor', textContent: 'تعيين مشرف من العمال' }),
-            workerSearch('supervisor', () => [...workers.values()].filter(w => w.active && !appointed.has(w.code)), 'اكتب الاسم أو الرقم الوظيفي',
-                () => 'تعيين', w => run('message', async () => {
-                    await call('distribution_appoint_supervisor', { p_worker_code: w.code });
-                    await refreshLists();
-                    render();
-                    say('message', `عُيّن ${w.name} مشرفًا. اختر مكتبه.`, 'good');
-                }), 'down'));
+        $(kind.box).replaceChildren(
+            rows.length ? el('div', { className: 'supervisors' }, ...rows) : el('p', { className: 'empty', textContent: kind.none }),
+            samples.length ? el('p', {}, el('button', { type: 'button', className: 'plain', textContent: `إزالة المشرفين التجريبيين القدامى (${samples.length})`, onclick: () => run('message', () => removeStaff(kind, samples)) })) : '',
+            el('label', { htmlFor: 'search-' + id, textContent: kind.label }),
+            workerSearch(id, () => { const taken = staffCodes(); return [...workers.values()].filter(w => w.active && !taken.has(w.code)); }, 'اكتب الاسم أو الرقم الوظيفي',
+                () => 'تعيين', w => run('message', () => appointStaff(kind, w)), 'down'));
+    }
+    function renderStaff() {
+        $('step-entry').hidden = !entryStaff;
+        $('supervisors-title').textContent = entryStaff ? 'ثانيًا' : 'أولًا';
+        $('teams-title').textContent = entryStaff ? 'ثالثًا' : 'ثانيًا';
+        // إدارة المكاتب في أول خطوة تحتاج إليها
+        const first = $(entryStaff ? 'step-entry' : 'step-supervisors');
+        if ($('areas').parentNode !== first) first.append($('areas'));
+        if (entryStaff) renderStaffBox('entry');
+        renderStaffBox('supervisor');
 
         const name = el('input', { maxLength: 60, placeholder: 'اسم منطقة جديدة' });
         name.setAttribute('aria-label', name.placeholder);
         $('areas').replaceChildren(el('h3', { textContent: 'المكاتب (المناطق)' }), el('div', { className: 'chips' }, ...areas.filter(a => a.active).map(a => {
             const remove = el('button', { type: 'button', className: 'icon', textContent: '×', title: 'إزالة ' + a.name, onclick: () => {
-                if (confirm(`إزالة ${a.name} من المناطق؟ تبقى في سجلات الأيام السابقة، ويصبح مشرفوها في هذا اليوم بلا مكتب.`)) run('message', async () => {
+                if (confirm(`إزالة ${a.name} من المناطق؟ تبقى في سجلات الأيام السابقة، ويصبح من عُيّن فيها في هذا اليوم بلا مكتب.`)) run('message', async () => {
                     await call('distribution_remove_area', { p_id: a.id });
                     if (day >= today()) {
                         for (const [code, id] of Object.entries(areaOf)) if (id === a.id) { setSupervisorArea(code, null); dirty = true; }
+                        for (const [code, id] of Object.entries(entryOf)) if (id === a.id) { delete entryOf[code]; dirty = true; }
                         for (const t of teams) if (t.area_id === a.id) { t.area_id = null; dirty = true; }
                     }
                     await refreshLists();
@@ -1117,7 +1154,7 @@
             if (found.length > 1) return refuse(`عدد العمال المطابقين لما كتبته: ${found.length} (${found.slice(0, 5).map(x => shortNames.get(x.code)).join('، ')}${found.length > 5 ? '، …' : ''}). أكمل الاسم أو اختر من القائمة.`);
             const other = teamOf(w.code), name = shortNames.get(w.code);
             if (other === team) return refuse(`«${name}» في هذه الفرقة بالفعل.`);
-            if (supervisors.some(s => s.active && s.worker_code === w.code)) return refuse(`«${name}» من المشرفين، فلا يُضاف إلى عمال الفرقة.`);
+            if (staffGroup(w.code)) return refuse(`«${name}» من ${staffGroup(w.code)}، فلا يُضاف إلى عمال الفرقة.`);
             done = true;
             if (other && !confirm(`«${name}» في ${teamName(other.code)}. هل تريد النقل إلى ${teamName(team.code)}؟`)) { done = false; input.value = ''; return; }
             assign(w.code, team);
@@ -1238,7 +1275,7 @@
     const plain = s => s.toLowerCase().replace(/[\u064b-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
         .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\s+/g, ' ').trim();
     const freeWorkers = () => {
-        const taken = new Set([...teams.flatMap(t => t.workers), ...supervisors.filter(s => s.active).map(s => s.worker_code)]);
+        const taken = new Set([...teams.flatMap(t => t.workers), ...staffCodes()]);
         return [...workers.values()].filter(w => w.active && !taken.has(w.code));
     };
     function takeOut(team, code) {
@@ -1274,7 +1311,7 @@
     }
     function searchBox(team) {
         // دون كتابة: المتاحون فقط. ومع الكتابة: كل العمال، ليمكن نقل عامل من فرقة أخرى
-        const box = workerSearch(team.code, typed => typed ? [...workers.values()].filter(w => w.active && !team.workers.includes(w.code)) : freeWorkers(),
+        const box = workerSearch(team.code, typed => { if (!typed) return freeWorkers(); const staff = staffCodes(); return [...workers.values()].filter(w => w.active && !staff.has(w.code) && !team.workers.includes(w.code)); },
             'أضف عاملًا بالاسم أو الرقم الوظيفي', w => { const other = teamOf(w.code); return other ? 'نقل من ' + teamName(other.code) : 'إضافة'; },
             w => { assign(w.code, team); $('search-' + team.code)?.focus(); });
         box.firstChild.setAttribute('aria-label', 'إضافة عامل إلى ' + teamName(team.code));
@@ -1316,6 +1353,11 @@
             const w = active(data.workers), s = active(data.supervisors), v = active(data.vehicles), d = active(data.devices), a = active(data.areas, 'id');
             const skipped = data.day.teams.flatMap(t => t.workers).filter(c => !w.has(c)).length;
             setLists(data);
+            // من صار مدخلًا أو مشرفًا بعد ذلك اليوم لا يعود إلى فرقته
+            const staff = staffCodes(), promoted = data.day.teams.flatMap(t => t.workers).filter(c => w.has(c) && staff.has(c)).length;
+            for (const c of staff) w.delete(c);
+            const copiedEntry = Object.entries(data.day.entry || {}).filter(([code, id]) => entryStaff?.some(x => x.active && x.code === code) && a.has(id));
+            entryOf = copiedEntry.length ? Object.fromEntries(copiedEntry) : defaultAreas(data, entryStaff || []);
             const copied = Object.entries(data.day.supervisors).filter(([code, id]) => s.has(code) && a.has(id));
             areaOf = copied.length ? Object.fromEntries(copied) : defaultAreas(data);
             const keep = (set, code) => set.has(code) ? code : '';
@@ -1324,7 +1366,7 @@
             for (const t of teams) if (t.supervisor_code) t.area_id = areaOf[t.supervisor_code];
             clearPicks();
             changed();
-            say('message', `نُسخ توزيع ${dateText(from)}.` + (skipped ? ` عدد العمال الموقوفين الذين لم يُنسخوا: ${skipped}.` : '') + ' راجعه ثم احفظه أو اعتمده.', 'good');
+            say('message', `نُسخ توزيع ${dateText(from)}.` + (skipped ? ` عدد العمال الموقوفين الذين لم يُنسخوا: ${skipped}.` : '') + (promoted ? ` عدد المدخلين والمشرفين الذين أُزيلوا من فرقهم السابقة: ${promoted}.` : '') + ' راجعه ثم احفظه أو اعتمده.', 'good');
         });
     };
     $('date').onchange = () => {
@@ -1346,10 +1388,11 @@
     function send(list, approve, final, reasons) {
         run('message', async () => {
             const edited = staged && !!approvedAt;
-            const result = await call('distribution_save_day', { p_date: day, p_day: { supervisors: areaOf, teams: list }, p_approve: approve, p_stamp: stamp, ...staged ? { p_reasons: reasons, p_final: final } : {} });
+            const result = await call('distribution_save_day', { p_date: day, p_day: { supervisors: areaOf, teams: list, ...entryStaff ? { entry: entryOf } : {} }, p_approve: approve, p_stamp: stamp, ...staged ? { p_reasons: reasons, p_final: final } : {} });
             stamp = result.stamp;
             teams = result.day.teams;
             areaOf = result.day.supervisors;
+            entryOf = result.day.entry || {};
             saved = true;
             dirty = false;
             // حُفظ اليوم فعلًا، فتعذر تحميل سجل التغييرات بعده لا يُعرض على أنه فشل في الحفظ
@@ -1526,13 +1569,16 @@
     function importPlan() {
         const rows = importRows().filter(x => !imported.skip.has(x.number)), entries = new Map(), picks = imported.picks;
         const people = [...workers.values()].filter(w => w.active), seen = new Map();
+        // المدخل لا يُختار عاملًا في فرقة ولا مشرفًا. ويبقى في المطابقة حتى لا يُختار مكانه من يشبهه في الاسم
+        const isEntry = code => (entryStaff || []).some(x => x.active && x.code === code);
+        const matchWorker = text => { const m = matchPerson(text, people); return { code: isEntry(m.code) ? '' : m.code, options: m.options.filter(c => !isEntry(c)) }; };
         const entry = (key, kind, text, number, make) => {
             if (!entries.has(key)) { const found = make(); entries.set(key, { key, kind, text, numbers: [], options: [], ...found, pick: picks[key] ?? found.pick }); }
             entries.get(key).numbers.push(number);
             return entries.get(key);
         };
         for (const row of rows) {
-            row.entries = row.names.map(x => entry(x.key, 'worker', x.text, row.number, () => { const m = matchPerson(x.text, people); return { pick: m.code, options: m.options }; }));
+            row.entries = row.names.map(x => entry(x.key, 'worker', x.text, row.number, () => { const m = matchWorker(x.text); return { pick: m.code, options: m.options }; }));
             for (const e of row.entries) if (e.pick && e.pick !== 'skip') { if (seen.has(e.pick)) { e.twice = seen.get(e.pick); e.double = e.pick; e.pick = ''; } else seen.set(e.pick, row.number); }
             if (row.leader) row.leaderEntry = matchPerson(row.leader, row.entries.map(e => workers.get(e.pick)).filter(Boolean)).code;
             if (row.area) row.areaEntry = entry('a:' + compact(row.area), 'area', row.area, row.number, () => {
@@ -1542,7 +1588,7 @@
             if (row.supervisor) row.supervisorEntry = entry('s:' + bare(row.supervisor), 'supervisor', row.supervisor, row.number, () => {
                 const own = matchPerson(row.supervisor, supervisors.filter(s => s.active).map(s => ({ code: s.code, name: s.name, name_en: workers.get(s.worker_code)?.name_en })));
                 if (own.code) return { pick: 'c:' + own.code };
-                const other = own.options.length ? { code: '', options: [] } : matchPerson(row.supervisor, people);
+                const other = own.options.length ? { code: '', options: [] } : matchWorker(row.supervisor);
                 return { pick: other.code ? 'w:' + other.code : '', options: [...own.options.map(c => 'c:' + c), ...other.options.map(c => 'w:' + c)] };
             });
             const asset = (key, text) => entry(key[0] + ':' + compact(text), key, text, row.number, () => {
@@ -1568,9 +1614,10 @@
         return x.name + (x.active ? '' : ' (موقوف، وسيُفعَّل)');
     }
     function importSelect(e) {
-        const all = e.kind === 'worker' ? [...workers.values()].filter(w => w.active).map(w => [w.code, personText(w.code)])
+        const isEntry = code => (entryStaff || []).some(x => x.active && x.code === code), staff = staffCodes();
+        const all = e.kind === 'worker' ? [...workers.values()].filter(w => w.active && !isEntry(w.code)).map(w => [w.code, personText(w.code)])
             : e.kind === 'area' ? areas.filter(a => a.active).map(a => ['c:' + a.id, a.name])
-            : e.kind === 'supervisor' ? [...supervisors.filter(s => s.active).map(s => ['c:' + s.code, s.name]), ...[...workers.values()].filter(w => w.active && !supervisors.some(s => s.active && s.worker_code === w.code)).map(w => ['w:' + w.code, 'تعيين مشرف: ' + personText(w.code)])]
+            : e.kind === 'supervisor' ? [...supervisors.filter(s => s.active).map(s => ['c:' + s.code, s.name]), ...[...workers.values()].filter(w => w.active && !staff.has(w.code)).map(w => ['w:' + w.code, 'تعيين مشرف: ' + personText(w.code)])]
             : ASSETS[e.kind]().filter(x => x.active).map(x => ['c:' + x.code, x.name + (x.type ? ` (${x.type})` : '')]);
         const near = e.options.map(value => all.find(([v]) => v === value)).filter(Boolean);
         const group = (label, list) => { const g = el('optgroup', { label }); g.append(...list.map(([value, text]) => new Option(text, value))); return g; };
