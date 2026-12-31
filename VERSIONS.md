@@ -51,6 +51,7 @@
 | تطبيق المشرف v1.3 | 2026-12-29 | `8c82a7460a2326e9c60980a4efde297ad07343dd` | `index.html`: التنسيق مبني مسبقًا في `assets/supervisor-app.css`. بعد كل تعديل في الصفحة: `cd tools && npm install && npm run build` |
 | لوحة التوزيع v3.7 | 2026-12-29 | `1d7e87dd60492a03ce6aaf6db60c65b776e1c077` | `dashboard.html` و`database/distribution_v3.1.sql`: خطوة المدخلين قبل المشرفين، بالتعيين من العمال والمكتب اليومي، وخروج المدخلين والمشرفين من قوائم العمال. يُشغَّل ملف SQL بعد `distribution_v3.0.sql`، وقبل تشغيله لا تظهر خطوة المدخلين |
 | لوحة التوزيع v3.8 وبوت التوزيع v1.1 | 2026-12-30 | `30e4d1d25d07fdf59289d484a6def67d6e621d4d` | `dashboard.html` و`telegram-link.html` و`supabase/functions/distribution-bot` و`database/distribution_telegram_v1.1.sql` (بدلًا من v1.0): ربط حساب تيليجرام لكل مشرف ومدخل وعامل برقمه الوظيفي، برمز QR يصلح مرة واحدة أو بمشاركة رقم الجوال، وقائمة للحسابات غير المربوطة. يُشغَّل ملف SQL بعد نشر الدالة، وقبل تشغيله لا يظهر زر الربط |
+| دور «مدير اطلاع وتعديل» v1.0 وشاشة التوظيف v2.7.2 | 2026-12-31 | `1a983fe21b5d972d80c121abff8ca626d38cabfa` | `database/staff_editor_v1.0.sql` و`recruitment.html`: دور يرى كل ما يراه المدير ويعدّل ويستورد ويعتمد، ولا يحذف أي سجل، والمنع في القاعدة نفسها. يُشغَّل ملف SQL بعد `distribution_v3.1.sql`، وتعمل الصفحة قبله كما هي. لا يُعاد بعده تشغيل `recruitment_v2.5.sql` ولا `documents_v1.2.sql` ولا `distribution_v2.0.sql` |
 
 ## الرجوع لإصدار قديم
 

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- شاشة التوظيف (المدير والمحاسب ومسؤول التسكين) | الإصدار v2.7.1 | 2026-12-29 -->
+<!-- شاشة التوظيف (المدير والمحاسب ومسؤول التسكين) | الإصدار v2.7.2 | 2026-12-31 -->
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
@@ -111,7 +111,7 @@
         <div id="rows"></div>
     </section>
     <section id="detail" hidden></section>
-    <footer>v2.7.1</footer>
+    <footer>v2.7.2</footer>
 </main>
 <dialog id="viewer"><img alt="الصورة بالحجم الكامل"><button type="button" class="plain">إغلاق</button></dialog>
 
@@ -262,6 +262,7 @@
         manager: { name: 'المدير', tabs: [['new', 'جديدة'], ['tasks', 'قيد التجهيز'], ['done', 'مكتملة'], ['rejected', 'مرفوضة']] }
     };
     const TASKS = 5;
+    let canDelete = true; // «مدير اطلاع وتعديل» يرى شاشة المدير دون الحذف، والقاعدة نفسها ترفضه منه
     let roles = [], role = null, tab = null, requests = [], housings = [], supervisors = [], openId = null;
     const doneCount = o => [o.housing_id, o.bed_confirmed, o.safety_uniform, o.safety_shoes, o.supervisor_code].filter(Boolean).length;
     const tabOf = r => role === 'accountant' || role === 'manager' && r.status !== 'accepted' ? r.status : doneCount(r) === TASKS ? 'done' : 'tasks';
@@ -273,7 +274,7 @@
             let all, tasks;
             [all, tasks, supervisors, housings] = await Promise.all([select('worker_requests?select=*&order=created_at.asc'), call('manager_tasks'),
                 call('list_supervisors'), select('housings?select=id,name&order=name.asc')]);
-            deletePendingPhotos().catch(() => {});
+            if (canDelete) deletePendingPhotos().catch(() => {});
             const byId = new Map(tasks.map(x => [x.id, x]));
             requests = all.map(r => ({ ...r, ...byId.get(r.id) }));
         } else {
@@ -389,7 +390,7 @@
                     r.license_photo ? photo('رخصة القيادة', r.license_photo) : null,
                     r.qualification_photo ? photo('المؤهل', r.qualification_photo) : null)) : null,
             ...((accountant || manager) && r.status === 'new' ? decisionCards(r) : []),
-            manager ? deleteCard(r) : null
+            manager && canDelete ? deleteCard(r) : null
         ].filter(Boolean));
         scrollTo(0, 0);
     }
@@ -611,8 +612,12 @@
     });
     async function open() {
         try {
-            roles = await call('my_roles');
+            // للحساب أدوار في برامج أخرى لا شاشة لها هنا
+            roles = (await call('my_roles')).filter(id => ROLES[id]);
             if (!roles.length) throw new Error('لم يُحدَّد دور لهذا الحساب بعد (مدير أو محاسب أو مسؤول تسكين).');
+            // قبل تشغيل staff_editor_v1.0.sql لا يوجد هذا الأمر، ولا هذا الدور
+            canDelete = await call('can_delete').catch(() => true) !== false;
+            if (!session) return;
             await setRole(roles[0]);
         } catch (e) {
             setSession(null);
